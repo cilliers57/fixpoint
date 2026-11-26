@@ -290,7 +290,8 @@ func New(ctx context.Context, m *Manager, skillDir string, dataDir string, keyDi
 		// Vulnerability IM push delivery engine. Sits beside the Scheduler but independent: push latency demands (3s)
 		// differ from the triggers' business cadence, and neither's failures drag the other down — a stuck push must not affect agent triggers.
 		go newNotifier(s).Run(s.ctx)
-		logSink.SetDB(ctx, m.pg) // restore last 100 log rows and enable async persistence
+		go newTicketSync(s).Run(s.ctx) // SaaS extension: finding -> ticket sync (server/ticket_sync.go)
+		logSink.SetDB(ctx, m.pg)       // restore last 100 log rows and enable async persistence
 	}
 	// precedence: persisted DB config > env.
 	if cfg, ok := s.loadLLMConfig(); ok {

@@ -1,0 +1,66 @@
+package server
+
+import (
+	"context"
+	"log"
+	"time"
+
+	"github.com/Autumn-27/artex/db"
+)
+
+// TicketSync is the first half of the scan -> ticket -> fix -> deploy ->
+// verify loop described in docs/saas-plan/ARCHITECTURE.md: it periodically
+// turns every finding that doesn't have one yet into a ticket. It never
+// touches the finding-creation code path itself (agent/tools.go's
+// addFinding, db.RecordFindingTx) — it only reads findings and writes
+// tickets — so a bug here can never affect a running pentest task.
+//
+// Same ticker-poller shape as Scheduler/Notifier (server/scheduler.go,
+// server/notifier.go): started once from server.New, dies instantly on
+// shutdown (not drained), no crash-recovery state of its own needed since
+// CreateTicketForFinding is idempotent and the next tick just retries.
+type TicketSync struct {
+	s    *Server
+	pg   *db.DB
+	tick time.Duration
+}
+
+func newTicketSync(s *Server) *TicketSync {
+	return &TicketSync{s: s, pg: s.m.pg, tick: 10 * time.Second}
+}
+
+// Run loops until ctx is done, ticking the sync. Started once from server.New.
+func (ts *TicketSync) Run(ctx context.Context) {
+	if ts.pg == nil {
+		return
+	}
+	ticker := time.NewTicker(ts.tick)
+	defer ticker.Stop()
+	ts.step(ctx)
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-ticker.C:
+			ts.step(ctx)
+		}
+	}
+}
+
+func (ts *TicketSync) step(ctx context.Context) {
+	findings, err := ts.pg.ListFindingsMissingTickets(ctx)
+	if err != nil {
+		log.Printf("[ticket-sync] list findings: %v", err)
+		return
+	}
+	for _, f := range findings {
+		if ctx.Err() != nil {
+			return
+		}
+		if _, created, err := ts.pg.CreateTicketForFinding(ctx, f.ID, f.Title, f.Severity); err != nil {
+			log.Printf("[ticket-sync] create ticket for finding %d: %v", f.ID, err)
+		} else if created {
+			log.Printf("[ticket-sync] created ticket for finding %d (%s)", f.ID, f.Severity)
+		}
+	}
+}
