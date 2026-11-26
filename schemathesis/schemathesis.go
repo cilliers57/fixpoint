@@ -5,7 +5,7 @@
 // 10s. These are independent of ARTEX's own live pentest exploration graph
 // (db.RecordFindingTx, db/finding_traffic.go): there is no
 // TaskID/ExplorationID here, and none is needed.
-package scanner
+package schemathesis
 
 import (
 	"context"

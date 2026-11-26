@@ -1,4 +1,4 @@
-package scanner
+package schemathesis
 
 import (
 	"context"
