@@ -47,6 +47,15 @@ func (d *DB) GetPRTrackingForRun(ctx context.Context, remediationRunID int64) (*
 	return scanPRTracking(d.QueryRowContext(ctx, `SELECT `+prTrackingCols+` FROM pr_tracking WHERE remediation_run_id=$1`, remediationRunID))
 }
 
+// TicketIDForPRTracking resolves the ticket behind a PR's remediation run,
+// so a later rollback (deploymon) can reopen that ticket.
+func (d *DB) TicketIDForPRTracking(ctx context.Context, prTrackingID int64) (int64, error) {
+	var ticketID int64
+	err := d.QueryRowContext(ctx, `SELECT rr.ticket_id FROM pr_tracking pt
+		JOIN remediation_runs rr ON rr.id = pt.remediation_run_id WHERE pt.id=$1`, prTrackingID).Scan(&ticketID)
+	return ticketID, err
+}
+
 func (d *DB) SetPRStatus(ctx context.Context, id int64, status string) error {
 	if status != PRStatusOpen && status != PRStatusMerged && status != PRStatusClosed {
 		return errors.New("invalid PR status")

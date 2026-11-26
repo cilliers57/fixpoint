@@ -290,8 +290,9 @@ func New(ctx context.Context, m *Manager, skillDir string, dataDir string, keyDi
 		// Vulnerability IM push delivery engine. Sits beside the Scheduler but independent: push latency demands (3s)
 		// differ from the triggers' business cadence, and neither's failures drag the other down — a stuck push must not affect agent triggers.
 		go newNotifier(s).Run(s.ctx)
-		go newTicketSync(s).Run(s.ctx) // SaaS extension: finding -> ticket sync (server/ticket_sync.go)
-		logSink.SetDB(ctx, m.pg)       // restore last 100 log rows and enable async persistence
+		go newTicketSync(s).Run(s.ctx)    // SaaS extension: finding -> ticket sync (server/ticket_sync.go)
+		go newDeployMonitor(s).Run(s.ctx) // SaaS extension: deploy health + auto-rollback (server/deploymon.go)
+		logSink.SetDB(ctx, m.pg)          // restore last 100 log rows and enable async persistence
 	}
 	// precedence: persisted DB config > env.
 	if cfg, ok := s.loadLLMConfig(); ok {
@@ -801,6 +802,9 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/tickets/{id}/events", s.pgListTicketEvents)
 	mux.HandleFunc("POST /api/tickets/{id}/remediate", s.pgRemediateTicket)
 	mux.HandleFunc("GET /api/tickets/{id}/remediation-runs", s.pgListRemediationRuns)
+	mux.HandleFunc("POST /api/deploy", s.pgStartDeployment)
+	mux.HandleFunc("GET /api/deploy", s.pgListDeployments)
+	mux.HandleFunc("GET /api/deploy/{id}", s.pgGetDeployment)
 	mux.HandleFunc("GET /api/tasks/{id}", s.getTask)
 	mux.HandleFunc("GET /api/tasks/{id}/outcome", s.taskOutcome)
 	mux.HandleFunc("GET /api/tasks/{id}/lessons", s.taskLessons)
