@@ -31,6 +31,7 @@ function loadModule(file) {
     require: (name) => {
       if (name === "@/i18n") return { t: (key) => key };
       if (name === "@/lib/mock/enabled") return { MOCK: true };
+      if (name === "@/config/app-config") return { APP_CONFIG: { name: "Fixpoint" } };
       const base = name.startsWith("@/")
         ? path.join(web, "src", name.slice(2))
         : path.resolve(path.dirname(file), name);
