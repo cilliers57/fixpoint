@@ -64,19 +64,23 @@ func TestTicketRoutes(t *testing.T) {
 		t.Fatalf("list status=%d body=%s", rec.Code, rec.Body.String())
 	}
 	var listResp struct {
-		Tickets []db.Ticket `json:"tickets"`
+		Tickets []TicketDTO `json:"tickets"`
 	}
 	if err := json.Unmarshal(rec.Body.Bytes(), &listResp); err != nil {
 		t.Fatalf("decode list: %v body=%s", err, rec.Body.String())
 	}
+	wantID := strconv.FormatInt(ticket.ID, 10)
 	found := false
 	for _, tk := range listResp.Tickets {
-		if tk.ID == ticket.ID {
+		if tk.ID == wantID {
 			found = true
+			if tk.FindingID != strconv.FormatInt(fid, 10) {
+				t.Errorf("finding_id = %q, want %q (string, not a bare number)", tk.FindingID, strconv.FormatInt(fid, 10))
+			}
 		}
 	}
 	if !found {
-		t.Fatalf("ticket %d missing from status=open list: %+v", ticket.ID, listResp.Tickets)
+		t.Fatalf("ticket %s missing from status=open list: %+v", wantID, listResp.Tickets)
 	}
 
 	idPath := "/api/tickets/" + strconv.FormatInt(ticket.ID, 10)
@@ -104,7 +108,7 @@ func TestTicketRoutes(t *testing.T) {
 	if rec.Code != http.StatusOK {
 		t.Fatalf("patch status=%d body=%s", rec.Code, rec.Body.String())
 	}
-	var patched db.Ticket
+	var patched TicketDTO
 	if err := json.Unmarshal(rec.Body.Bytes(), &patched); err != nil {
 		t.Fatalf("decode patched: %v body=%s", err, rec.Body.String())
 	}
@@ -118,7 +122,7 @@ func TestTicketRoutes(t *testing.T) {
 		t.Fatalf("events status=%d body=%s", rec.Code, rec.Body.String())
 	}
 	var eventsResp struct {
-		Events []db.TicketEvent `json:"events"`
+		Events []TicketEventDTO `json:"events"`
 	}
 	if err := json.Unmarshal(rec.Body.Bytes(), &eventsResp); err != nil {
 		t.Fatalf("decode events: %v body=%s", err, rec.Body.String())

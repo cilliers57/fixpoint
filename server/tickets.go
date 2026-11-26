@@ -9,6 +9,93 @@ import (
 
 const maxTicketRequestBytes = 16 << 10
 
+// TicketDTO is the wire format for a ticket. db.Ticket itself uses int64 ids
+// and time.Time, which is the right shape for Go/SQL code but not for JSON
+// sent to the browser — see server/dto.go's i64s/rfc3339 helpers and
+// FindingDTO, which this mirrors exactly (ids as JSON strings so a large
+// int64 never loses precision in JS's float64, explicit RFC3339 timestamps).
+type TicketDTO struct {
+	ID              string `json:"id"`
+	SourceType      string `json:"source_type"`
+	FindingID       string `json:"finding_id,omitempty"`
+	Title           string `json:"title"`
+	Severity        string `json:"severity"`
+	Status          string `json:"status"`
+	Assignee        string `json:"assignee"`
+	EvidenceVersion int    `json:"evidence_version"`
+	ReportVersion   int    `json:"report_version"`
+	Notes           string `json:"notes,omitempty"`
+	CreatedAt       string `json:"created_at"`
+	UpdatedAt       string `json:"updated_at"`
+}
+
+func ticketDTO(t *db.Ticket) TicketDTO {
+	dto := TicketDTO{
+		ID:              i64s(t.ID),
+		SourceType:      t.SourceType,
+		Title:           t.Title,
+		Severity:        t.Severity,
+		Status:          t.Status,
+		Assignee:        t.Assignee,
+		EvidenceVersion: t.EvidenceVersion,
+		ReportVersion:   t.ReportVersion,
+		Notes:           t.Notes,
+		CreatedAt:       rfc3339(t.CreatedAt),
+		UpdatedAt:       rfc3339(t.UpdatedAt),
+	}
+	if t.FindingID != nil {
+		dto.FindingID = i64s(*t.FindingID)
+	}
+	return dto
+}
+
+func ticketDTOs(ts []*db.Ticket) []TicketDTO {
+	out := make([]TicketDTO, len(ts))
+	for i, t := range ts {
+		out[i] = ticketDTO(t)
+	}
+	return out
+}
+
+// TicketEventDTO is ticket_events' wire format, same id/timestamp convention
+// as TicketDTO above.
+type TicketEventDTO struct {
+	ID         string `json:"id"`
+	TicketID   string `json:"ticket_id"`
+	EventType  string `json:"event_type"`
+	Actor      string `json:"actor"`
+	FromStatus string `json:"from_status,omitempty"`
+	ToStatus   string `json:"to_status,omitempty"`
+	Detail     string `json:"detail,omitempty"`
+	CreatedAt  string `json:"created_at"`
+}
+
+func ticketEventDTO(e *db.TicketEvent) TicketEventDTO {
+	dto := TicketEventDTO{
+		ID:        i64s(e.ID),
+		TicketID:  i64s(e.TicketID),
+		EventType: e.EventType,
+		Actor:     e.Actor,
+		Detail:    e.Detail,
+		CreatedAt: rfc3339(e.CreatedAt),
+	}
+	if e.FromStatus != nil {
+		dto.FromStatus = *e.FromStatus
+	}
+	if e.ToStatus != nil {
+		dto.ToStatus = *e.ToStatus
+	}
+	return dto
+}
+
+func ticketEventDTOs(es []*db.TicketEvent) []TicketEventDTO {
+	out := make([]TicketEventDTO, len(es))
+	for i, e := range es {
+		out[i] = ticketEventDTO(e)
+	}
+	return out
+}
+
 func writeTicketError(w http.ResponseWriter, err error) {
 	switch {
 	case errors.Is(err, db.ErrTicketNotFound):
@@ -37,7 +124,7 @@ func (s *Server) pgListTickets(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusInternalServerError, err.Error())
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"tickets": tickets})
+	writeJSON(w, http.StatusOK, map[string]any{"tickets": ticketDTOs(tickets)})
 }
 
 func (s *Server) pgGetTicket(w http.ResponseWriter, r *http.Request) {
@@ -59,7 +146,7 @@ func (s *Server) pgGetTicket(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusNotFound, db.ErrTicketNotFound.Error())
 		return
 	}
-	writeJSON(w, http.StatusOK, ticket)
+	writeJSON(w, http.StatusOK, ticketDTO(ticket))
 }
 
 // ticketPatchRequest is a partial update: a nil field is left unchanged. At
@@ -123,7 +210,7 @@ func (s *Server) pgUpdateTicket(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	writeJSON(w, http.StatusOK, ticket)
+	writeJSON(w, http.StatusOK, ticketDTO(ticket))
 }
 
 func (s *Server) pgListTicketEvents(w http.ResponseWriter, r *http.Request) {
@@ -141,5 +228,5 @@ func (s *Server) pgListTicketEvents(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusInternalServerError, err.Error())
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"events": events})
+	writeJSON(w, http.StatusOK, map[string]any{"events": ticketEventDTOs(events)})
 }
