@@ -242,7 +242,7 @@ func (s *Server) pgListDeployments(w http.ResponseWriter, r *http.Request) {
 	if pg == nil {
 		return
 	}
-	deps, err := pg.ListActiveDeployments(r.Context())
+	deps, err := pg.ListAllDeployments(r.Context())
 	if err != nil {
 		writeErr(w, http.StatusInternalServerError, err.Error())
 		return

@@ -98,6 +98,27 @@ func (d *DB) ListActiveDeployments(ctx context.Context) ([]*Deployment, error) {
 	return out, rows.Err()
 }
 
+// ListAllDeployments returns every deployment, most recent first, for the
+// dashboard — unlike ListActiveDeployments (the poller's own worklist,
+// status='monitoring' only), this includes healthy/rolled_back/failed ones
+// too, since "every watched rollout" is the whole point of the page.
+func (d *DB) ListAllDeployments(ctx context.Context) ([]*Deployment, error) {
+	rows, err := d.QueryContext(ctx, `SELECT `+deploymentCols+` FROM dm_deployments ORDER BY id DESC`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []*Deployment{}
+	for rows.Next() {
+		dep, err := scanDeployment(rows)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, dep)
+	}
+	return out, rows.Err()
+}
+
 // SetDeploymentStatus moves a deployment to a terminal state (healthy or
 // rolled_back/failed); returns false without error if it was already
 // terminal, so a poller racing itself across ticks can't double-process one.

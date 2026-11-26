@@ -72,6 +72,37 @@ func TestDeploymentLifecycleHealthy(t *testing.T) {
 	}
 }
 
+func TestListAllDeploymentsIncludesTerminalOnes(t *testing.T) {
+	d := deployTestDB(t)
+	active, err := d.CreateDeployment(t.Context(), nil, "https://github.com/example/example.git", "sha-active", "main", "staging", 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	rolledBack, err := d.CreateDeployment(t.Context(), nil, "https://github.com/example/example.git", "sha-rolled-back", "main", "staging", 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if ok, err := d.SetDeploymentStatus(t.Context(), rolledBack.ID, DeploymentRolledBack); err != nil || !ok {
+		t.Fatalf("SetDeploymentStatus: ok=%v err=%v", ok, err)
+	}
+
+	activeOnly, err := d.ListActiveDeployments(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !containsDeploymentID(activeOnly, active.ID) || containsDeploymentID(activeOnly, rolledBack.ID) {
+		t.Fatalf("ListActiveDeployments = %+v, want only the still-monitoring one", activeOnly)
+	}
+
+	all, err := d.ListAllDeployments(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !containsDeploymentID(all, active.ID) || !containsDeploymentID(all, rolledBack.ID) {
+		t.Fatalf("ListAllDeployments = %+v, want both", all)
+	}
+}
+
 func TestDeploymentRollbackEventLifecycle(t *testing.T) {
 	d := deployTestDB(t)
 	dep, err := d.CreateDeployment(t.Context(), nil, "https://github.com/example/example.git", "deadbeef", "", "", 0)
