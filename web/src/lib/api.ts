@@ -34,6 +34,7 @@ import type {
   DailyTokenBucket,
   DeleteTaskOptions,
   DeleteTaskResult,
+  Deployment,
   Edge,
   EvidenceBodyPreview,
   ExplorationNodePage,
@@ -50,6 +51,7 @@ import type {
   FindingsPage,
   FindingTraffic,
   FindingTrafficDetail,
+  HealthCheck,
   IntentAsset,
   InterceptApprovalFilter,
   InterceptApprovalRow,
@@ -73,8 +75,11 @@ import type {
   NotificationDelivery,
   NotificationFilter,
   NotificationMeta,
+  PRTracking,
   PromptVar,
   PromptVersion,
+  RemediationRun,
+  RollbackEvent,
   SessionTokenUsage,
   Settings,
   Severity,
@@ -788,6 +793,26 @@ export const api = {
     patch<Ticket>(`/tickets/${encodeURIComponent(id)}`, fields),
   ticketEvents: (id: string) =>
     get<{ events: TicketEvent[] }>(`/tickets/${encodeURIComponent(id)}/events`).then((r) => arr(r.events)),
+  remediateTicket: (id: string, repoUrl: string, baseBranch?: string) =>
+    post<{ run: RemediationRun; started: boolean }>(`/tickets/${encodeURIComponent(id)}/remediate`, {
+      repo_url: repoUrl,
+      base_branch: baseBranch,
+    }),
+  remediationRuns: (id: string) =>
+    get<{ runs: RemediationRun[] }>(`/tickets/${encodeURIComponent(id)}/remediation-runs`).then((r) => arr(r.runs)),
+  deployments: () => get<{ deployments: Deployment[] }>("/deploy").then((r) => arr(r.deployments)),
+  deployment: (id: string) =>
+    get<{ deployment: Deployment; health_checks: HealthCheck[]; rollback_events: RollbackEvent[] }>(
+      `/deploy/${encodeURIComponent(id)}`,
+    ),
+  startDeployment: (fields: {
+    repo_url: string;
+    commit_sha: string;
+    branch?: string;
+    environment?: string;
+    pr_tracking_id?: string;
+    monitor_minutes?: number;
+  }) => post<Deployment>("/deploy", fields),
   intents: (task?: string) => get<TaskNode[]>(`/exploration/intents${tq(task)}`).then(arr),
   tokenStats: (task?: string) =>
     get<{ workers: TokenUsage[]; sessions: SessionTokenUsage[]; total: TokenTotal }>(

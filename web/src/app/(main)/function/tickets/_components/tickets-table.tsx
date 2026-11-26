@@ -5,13 +5,14 @@ import * as React from "react";
 import { ChevronRightIcon } from "lucide-react";
 
 import { StatusBadge } from "@/components/status-badge";
+import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger } from "@/components/ui/select";
 import { Spinner } from "@/components/ui/spinner";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { intlLocale, t } from "@/i18n";
 import { statusMeta } from "@/lib/status";
-import type { Ticket, TicketEvent, TicketSeverity, TicketStatus } from "@/lib/types";
+import type { RemediationRun, Ticket, TicketEvent, TicketSeverity, TicketStatus } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
 export const TICKET_SEVERITIES: TicketSeverity[] = ["critical", "high", "medium", "low", "info"];
@@ -45,7 +46,7 @@ function eventLine(ev: TicketEvent): string {
     case "assignment":
       return t("reassigned: {detail}", { detail: ev.detail ?? "" });
     default:
-      return ev.detail || ev.event_type;
+      return ev.detail ?? ev.event_type;
   }
 }
 
@@ -55,8 +56,63 @@ interface TicketsTableProps {
   onToggleRow: (ticket: Ticket) => void;
   events: Record<string, TicketEvent[]>;
   eventsLoading: Record<string, boolean>;
+  remediationRuns: Record<string, RemediationRun[]>;
   onStatusChange: (ticket: Ticket, next: TicketStatus) => void;
   onAssigneeChange: (ticket: Ticket, next: string) => void;
+  onRemediate: (ticket: Ticket, repoUrl: string, baseBranch: string) => void;
+}
+
+// A ticket with no remediation run yet gets this instead of a run list: the
+// operator supplies the one thing ARTEX can't infer on its own (which repo
+// the finding's code lives in — see server/remediation.go's comment on why
+// that isn't auto-detected yet).
+function RemediateForm({ onSubmit }: { onSubmit: (repoUrl: string, baseBranch: string) => void }) {
+  const [repoUrl, setRepoUrl] = React.useState("");
+  const [baseBranch, setBaseBranch] = React.useState("main");
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      <Input
+        value={repoUrl}
+        onChange={(e) => setRepoUrl(e.target.value)}
+        placeholder={t("github.com/owner/repo")}
+        className="h-7 w-64"
+      />
+      <Input
+        value={baseBranch}
+        onChange={(e) => setBaseBranch(e.target.value)}
+        placeholder="main"
+        className="h-7 w-28"
+      />
+      <Button
+        size="sm"
+        className="h-7"
+        disabled={!repoUrl.trim()}
+        onClick={() => onSubmit(repoUrl.trim(), baseBranch.trim() || "main")}
+      >
+        {t("Remediate")}
+      </Button>
+    </div>
+  );
+}
+
+function remediationRunLine(run: RemediationRun): React.ReactNode {
+  return (
+    <>
+      <StatusBadge domain="remediationRun" value={run.status} dot />{" "}
+      <span className="text-muted-foreground">{run.branch_name ?? run.base_branch}</span>
+      {run.pr && (
+        <a
+          href={run.pr.pr_url}
+          target="_blank"
+          rel="noreferrer"
+          className="text-primary ml-2 underline underline-offset-2"
+        >
+          {t("PR")} #{run.pr.pr_number} ({run.pr.status})
+        </a>
+      )}
+      {run.error && <span className="text-destructive ml-2">{run.error}</span>}
+    </>
+  );
 }
 
 // Reuses the findings-table.tsx pattern: a clickable row that expands into a
@@ -70,8 +126,10 @@ export function TicketsTable({
   onToggleRow,
   events,
   eventsLoading,
+  remediationRuns,
   onStatusChange,
   onAssigneeChange,
+  onRemediate,
 }: TicketsTableProps) {
   return (
     <Table className="min-w-[56rem] table-fixed">
@@ -154,6 +212,18 @@ export function TicketsTable({
                           {ticketEvents.length === 0 && (
                             <li className="text-muted-foreground">{t("No events yet.")}</li>
                           )}
+                        </ul>
+                      )}
+                    </div>
+                    <div>
+                      <div className="text-muted-foreground mb-1 text-xs font-medium">{t("Remediation")}</div>
+                      {(remediationRuns[ticket.id] ?? []).length === 0 ? (
+                        <RemediateForm onSubmit={(repoUrl, baseBranch) => onRemediate(ticket, repoUrl, baseBranch)} />
+                      ) : (
+                        <ul className="space-y-1 text-sm">
+                          {(remediationRuns[ticket.id] ?? []).map((run) => (
+                            <li key={run.id}>{remediationRunLine(run)}</li>
+                          ))}
                         </ul>
                       )}
                     </div>

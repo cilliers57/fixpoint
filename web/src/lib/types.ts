@@ -560,6 +560,64 @@ export interface TicketEvent {
   created_at: string;
 }
 
+// RemediationRun is one AI-agent attempt at fixing a ticket: clone, agent
+// edit, commit, push, PR. See server/fixer.go (RemediationRunDTO).
+export interface RemediationRun {
+  id: string;
+  ticket_id: string;
+  status: "pending" | "running" | "completed" | "failed" | "stopped";
+  repo_url: string;
+  base_branch: string;
+  branch_name?: string;
+  summary?: string;
+  error?: string;
+  created_at: string;
+  started_at?: string;
+  finished_at?: string;
+  pr?: PRTracking;
+}
+
+export interface PRTracking {
+  id: string;
+  pr_number?: number;
+  pr_url: string;
+  status: "open" | "merged" | "closed";
+  created_at: string;
+}
+
+// Deployment is one watched rollout. See server/deploymon.go (DeploymentDTO).
+export interface Deployment {
+  id: string;
+  pr_tracking_id?: string;
+  repo_url: string;
+  commit_sha: string;
+  branch: string;
+  environment: string;
+  status: "monitoring" | "healthy" | "rolled_back" | "failed";
+  monitor_until: string;
+  created_at: string;
+}
+
+export interface HealthCheck {
+  id: string;
+  provider: string;
+  metric: string;
+  value?: number;
+  outcome: "healthy" | "degraded" | "critical";
+  detail?: string;
+  checked_at: string;
+}
+
+export interface RollbackEvent {
+  id: string;
+  reason: string;
+  reverted_commit?: string;
+  revert_pr_url?: string;
+  outcome: "pending" | "succeeded" | "failed";
+  error?: string;
+  created_at: string;
+}
+
 // FindingsPage is the server-side paginated response of the findings list.
 export interface FindingsPage {
   items: Finding[];

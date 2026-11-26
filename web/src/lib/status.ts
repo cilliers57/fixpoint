@@ -98,6 +98,29 @@ const ticket: Record<string, StatusMeta> = {
   duplicate: { label: t("Duplicate"), tone: "neutral" },
 };
 
+// AI remediation-run status — see db/remediation_runs.go.
+const remediationRun: Record<string, StatusMeta> = {
+  pending: { label: t("Pending"), tone: "amber" },
+  running: { label: t("Running"), tone: "blue" },
+  completed: { label: t("Completed"), tone: "green" },
+  failed: { label: t("Failed"), tone: "red" },
+  stopped: { label: t("Stopped"), tone: "slate" },
+};
+
+// Deployment monitoring status — see db/deploy_runs.go.
+const deployment: Record<string, StatusMeta> = {
+  monitoring: { label: t("Monitoring"), tone: "blue" },
+  healthy: { label: t("Healthy"), tone: "green" },
+  rolled_back: { label: t("Rolled back"), tone: "amber" },
+  failed: { label: t("Failed"), tone: "red" },
+};
+
+const healthOutcome: Record<string, StatusMeta> = {
+  healthy: { label: t("Healthy"), tone: "green" },
+  degraded: { label: t("Degraded"), tone: "amber" },
+  critical: { label: t("Critical"), tone: "rose" },
+};
+
 const engine: Record<string, StatusMeta> = {
   exploring: { label: t("Exploring"), tone: "blue" },
   paused: { label: t("Paused"), tone: "amber" },
@@ -139,6 +162,9 @@ const maps = {
   finding,
   ticketSeverity,
   ticket,
+  remediationRun,
+  deployment,
+  healthOutcome,
   engine,
   goal,
   audit,

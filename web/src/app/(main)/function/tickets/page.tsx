@@ -3,6 +3,7 @@
 import * as React from "react";
 
 import { SearchIcon } from "lucide-react";
+import { toast } from "sonner";
 
 import { TablePagination } from "@/components/table-pagination";
 import { Card, CardContent } from "@/components/ui/card";
@@ -11,10 +12,10 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Spinner } from "@/components/ui/spinner";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { t } from "@/i18n";
-import { api } from "@/lib/api";
+import { ApiError, api } from "@/lib/api";
 import { setVisibleInterval } from "@/lib/polling";
 import { statusMeta } from "@/lib/status";
-import type { Ticket, TicketEvent, TicketSeverity, TicketStatus } from "@/lib/types";
+import type { RemediationRun, Ticket, TicketEvent, TicketSeverity, TicketStatus } from "@/lib/types";
 
 import { TICKET_STATUSES, TicketsTable } from "./_components/tickets-table";
 
@@ -45,6 +46,7 @@ export default function TicketsPage() {
   const [expandedId, setExpandedId] = React.useState<string | null>(null);
   const [events, setEvents] = React.useState<Record<string, TicketEvent[]>>({});
   const [eventsLoading, setEventsLoading] = React.useState<Record<string, boolean>>({});
+  const [remediationRuns, setRemediationRuns] = React.useState<Record<string, RemediationRun[]>>({});
 
   const listRequest = React.useRef(0);
   const listRef = React.useRef(list);
@@ -107,15 +109,40 @@ export default function TicketsPage() {
     }
   }, []);
 
+  const loadRemediationRuns = React.useCallback(async (ticket: Ticket) => {
+    try {
+      const runs = await api.remediationRuns(ticket.id);
+      setRemediationRuns((cur) => ({ ...cur, [ticket.id]: runs }));
+    } catch {
+      // Expanding again retries; the form just stays shown meanwhile.
+    }
+  }, []);
+
   const toggleRow = React.useCallback(
     (ticket: Ticket) => {
       setExpandedId((cur) => {
         const next = cur === ticket.id ? null : ticket.id;
-        if (next && !eventsRef.current[ticket.id]) void loadEvents(ticket);
+        if (next && !eventsRef.current[ticket.id]) {
+          void loadEvents(ticket);
+          void loadRemediationRuns(ticket);
+        }
         return next;
       });
     },
-    [loadEvents],
+    [loadEvents, loadRemediationRuns],
+  );
+
+  const startRemediation = React.useCallback(
+    async (ticket: Ticket, repoUrl: string, baseBranch: string) => {
+      try {
+        const result = await api.remediateTicket(ticket.id, repoUrl, baseBranch);
+        toast.success(result.started ? t("Remediation started") : t("A remediation run was already active"));
+        void loadRemediationRuns(ticket);
+      } catch (err) {
+        toast.error(err instanceof ApiError ? err.message : t("Failed to start remediation"));
+      }
+    },
+    [loadRemediationRuns],
   );
 
   const applyPatch = React.useCallback(
@@ -214,8 +241,10 @@ export default function TicketsPage() {
                 onToggleRow={toggleRow}
                 events={events}
                 eventsLoading={eventsLoading}
+                remediationRuns={remediationRuns}
                 onStatusChange={(ticket, next) => void applyPatch(ticket, { status: next })}
                 onAssigneeChange={(ticket, next) => void applyPatch(ticket, { assignee: next })}
+                onRemediate={(ticket, repoUrl, baseBranch) => void startRemediation(ticket, repoUrl, baseBranch)}
               />
               <TablePagination
                 page={page}
