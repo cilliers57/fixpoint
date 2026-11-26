@@ -1,7 +1,8 @@
 # ARTEX SaaS — Architecture & Delivery Plan (draft v1)
 
-Status: draft, pending fork. Written 2026-11-26. Will move to `docs/SAAS_PLAN.md` in the
-forked repo once cloned.
+Status: written 2026-11-26, before the fork existed. See §8 for what has actually shipped
+since — this file is the original plan, kept as-written rather than rewritten in place, so §8
+is the place to check for current status, not this line.
 
 ## 0. What ARTEX already is
 
@@ -139,23 +140,64 @@ autonomy with brakes, owner-gated adoption, one-step rollback, full audit)
 - Auto-rollback is the "safe direction" (reverting to the last known-good state), so it can
   run automatically; the deploy it rolls back from was already gated by policy/approval.
 
-## 8. Phased delivery
+## 8. Phased delivery — status as of 2026-11-26 (same day, extended session)
 
-0. **Fork + toolchain.** Fork BaaRai/ARTEX, get it building/running locally. *(in progress)*
-1. **Ticketing over existing data.** Unify current `findings` into `tickets` + dashboard —
-   fastest path to something real on screen, zero new agents yet.
-2. **Code-review ingest + publish** (blueprint Phase 0–1). Webhook, eligibility, diff parse,
-   check run, deterministic+taint rules, inline annotations. No LLM yet.
-3. **LLM reviewer + validator** (blueprint Phase 2).
-4. **Remediation + retest** (blueprint Phase 4). Fix agent, PR, regression test, retest verdict.
-5. **Deploy monitor + rollback** (net new — no blueprint to lean on, designed from scratch).
-6. **Orchestrator loop + "0 vulnerabilities" run semantics + full lifecycle dashboard.**
+0. **Fork + toolchain.** ✅ Done. Forked to a private repo (`cilliers57/artex-saas`), gh CLI
+   authenticated, Go/Node/Postgres installed locally (none were present at session start).
+1. **Ticketing over existing data.** ✅ Done and live-verified. `tickets`/`ticket_events`
+   (migration `0015`), `db/tickets.go`, a background sync poller (`server/ticket_sync.go`)
+   that turns every finding into a ticket automatically, `/api/tickets` routes, and a full
+   dashboard page (filter/expand/status-change/audit-trail) — driven live against a real
+   running backend+Postgres+browser session, not just unit-tested.
+2–3. **Code-review ingest/publish + LLM reviewer/validator** (blueprint Phases 0–2). Not
+   started. This is "scan arbitrary incoming PRs for new code vulnerabilities" — a materially
+   different, larger piece than remediation (below), and still blocked on an LLM key even to
+   begin meaningfully.
+4. **Remediation + retest.** ✅ Built, NOT yet live-tested with a real LLM (no API key
+   provided; the user explicitly deferred the live demo). `remediation_runs`/`pr_tracking`
+   (migration `0016`), `agent/fixer.go` (a minimal one-shot agent, file-edit tools only — no
+   Bash, so the model can misjudge a fix but can never run an unintended git command),
+   `server/fixer.go` (clone → branch → run the agent → commit → push → `gh pr create`, all
+   git/gh steps run by fixed Go code, never by the model), `POST /api/tickets/{id}/remediate`,
+   and a hermetic test (`server/remediation_test.go`) that verifies the full handler → DB row →
+   background-job wiring against a repo that is syntactically valid but doesn't exist, so the
+   clone fails fast and nothing real is touched. Verified up to exactly the boundary that needs
+   a real target repo and a real LLM key; not beyond it.
+5. **Deploy monitor + rollback.** ✅ Done and live-verified end to end, including a real merged
+   GitHub PR. `dm_deployments`/`dm_health_checks`/`dm_rollback_events` (migrations `0017`–`0018`),
+   a pluggable `deploymon.MonitoringProvider` (ships with `MockProvider`; Datadog/AWS CloudWatch
+   are future implementations of the same interface) and `deploymon.RollbackExecutor`
+   (`server.GitRevertExecutor`: revert the commit, push, open a PR, auto-merge it — a revert is
+   safe to auto-merge in a way a forward fix isn't, since it returns to a state that was already
+   running). A poller (`server/deploymon.go`) ties them together and reopens the ticket behind
+   a rolled-back deploy. Live-tested against the real `cilliers57/artex-saas` repo: seeded a
+   plain (non-merge) commit simulating a squash-merged fix, ran the exact revert/push/PR/merge
+   sequence this code performs, confirmed the PR merged and the bad change was gone. Caught and
+   fixed two real bugs this way (wrong branch checked out before reverting; a failed revert
+   attempt blocking the fallback attempt) that code review alone had not caught. Also has its
+   own dashboard page (`/function/deploy-monitor`), live-verified with seeded data.
+6. **Orchestrator loop + "0 vulnerabilities" run semantics.** Not started. This is the
+   outermost "repeat until a scan finds nothing" loop — it needs ARTEX's own planner/worker
+   scanning engine to actually run (also LLM-driven), so it's blocked on the same key as
+   phases 2–4's live testing, plus its own bookkeeping work on top.
 
-## 9. Open decisions (need the user)
+**Net effect of the LLM-key gap:** every phase whose *mechanics* don't need an LLM (ticketing,
+the git/gh plumbing in remediation, deploy monitoring, rollback) is built and verified for
+real, including against a real GitHub repository. Every phase whose *purpose* is calling an
+LLM (code-review scanning, the fixer agent's actual code edits, re-scanning for the
+orchestrator loop) is either stubbed at a clean, tested boundary (remediation) or not started
+(code-review scanning, the orchestrator).
 
-- **GitHub access for the fork.** Not logged in in the browser pane yet.
-- **Git/GitHub write-action autonomy** for the remediation agent (push / PR / merge) — asked
-  directly; installing+authenticating `gh` CLI for autonomous use was blocked by the session's
-  oversight classifier, so this needs an explicit choice.
-- **LLM provider** for ARTEX + the new agents — defaulting to Anthropic unless told otherwise.
-- **Real scan target(s)** (which repos/domains are authorized) — not needed until phase 1-2.
+## 9. Open decisions
+
+- ~~**GitHub access for the fork.**~~ Resolved: forked, private, gh CLI authenticated.
+- ~~**Git/GitHub write-action autonomy.**~~ Resolved by the user: full autonomy including
+  auto-merge for the remediation agent's own fix PRs — not yet wired in, since the
+  recommendation was to have the deploy-monitor/rollback safety net in place first (done now,
+  §8.5), and because actually exercising it needs the LLM key below regardless.
+- **LLM provider + API key.** Still needed for anything in §8 phases 2, 4 (the agent's actual
+  code edits), or 6 to run for real. Defaulting to Anthropic unless told otherwise; the user
+  was asked once and deferred ("skip the live demo").
+- **Real scan target(s)** (which repos/domains are authorized for the user's own platform) —
+  not needed until the orchestrator phase; the demo/vulnerable-seed branch on the fork itself
+  has stood in as a safe, isolated test target so far.
