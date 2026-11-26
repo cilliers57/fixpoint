@@ -44,29 +44,31 @@ var ErrTicketInvalidStatus = errors.New("invalid ticket status")
 var ErrTicketInvalidSeverity = errors.New("invalid ticket severity")
 
 // Ticket is one auditable unit of remediation work, regardless of whether it
-// originated from ARTEX's own pentest findings or (in a later phase) the
-// codereview/ package's code-level findings. FindingID is nil only for a
-// future source_type='code_finding' ticket.
+// originated from ARTEX's own pentest findings, an external scanner's
+// standalone results (source_type='external_scanner', db/external_findings.go),
+// or (in a later phase) the codereview/ package's code-level findings.
+// FindingID is nil for both of those other source types.
 type Ticket struct {
-	ID              int64     `json:"id"`
-	SourceType      string    `json:"source_type"`
-	FindingID       *int64    `json:"finding_id"`
-	Title           string    `json:"title"`
-	Severity        string    `json:"severity"`
-	Status          string    `json:"status"`
-	Assignee        string    `json:"assignee"`
-	EvidenceVersion int       `json:"evidence_version"`
-	ReportVersion   int       `json:"report_version"`
-	Notes           string    `json:"notes"`
-	CreatedAt       time.Time `json:"created_at"`
-	UpdatedAt       time.Time `json:"updated_at"`
+	ID                int64     `json:"id"`
+	SourceType        string    `json:"source_type"`
+	FindingID         *int64    `json:"finding_id"`
+	ExternalFindingID *int64    `json:"external_finding_id"`
+	Title             string    `json:"title"`
+	Severity          string    `json:"severity"`
+	Status            string    `json:"status"`
+	Assignee          string    `json:"assignee"`
+	EvidenceVersion   int       `json:"evidence_version"`
+	ReportVersion     int       `json:"report_version"`
+	Notes             string    `json:"notes"`
+	CreatedAt         time.Time `json:"created_at"`
+	UpdatedAt         time.Time `json:"updated_at"`
 }
 
-const ticketCols = `id, source_type, finding_id, title, severity, status, assignee, evidence_version, report_version, notes, created_at, updated_at`
+const ticketCols = `id, source_type, finding_id, external_finding_id, title, severity, status, assignee, evidence_version, report_version, notes, created_at, updated_at`
 
 func scanTicket(row interface{ Scan(...any) error }) (*Ticket, error) {
 	t := &Ticket{}
-	err := row.Scan(&t.ID, &t.SourceType, &t.FindingID, &t.Title, &t.Severity, &t.Status, &t.Assignee,
+	err := row.Scan(&t.ID, &t.SourceType, &t.FindingID, &t.ExternalFindingID, &t.Title, &t.Severity, &t.Status, &t.Assignee,
 		&t.EvidenceVersion, &t.ReportVersion, &t.Notes, &t.CreatedAt, &t.UpdatedAt)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, nil
@@ -135,6 +137,36 @@ func (d *DB) GetTicket(ctx context.Context, id int64) (*Ticket, error) {
 
 func (d *DB) GetTicketByFindingID(ctx context.Context, findingID int64) (*Ticket, error) {
 	return scanTicket(d.QueryRowContext(ctx, `SELECT `+ticketCols+` FROM tickets WHERE finding_id=$1`, findingID))
+}
+
+// CreateTicketForExternalFinding is CreateTicketForFinding's counterpart for
+// source_type='external_scanner' (db/external_findings.go): same
+// idempotent-by-finding-ID shape, against external_finding_id instead of
+// finding_id.
+func (d *DB) CreateTicketForExternalFinding(ctx context.Context, externalFindingID int64, title, severity string) (*Ticket, bool, error) {
+	if !validTicketSeverity(severity) {
+		return nil, false, fmt.Errorf("%w: %q", ErrTicketInvalidSeverity, severity)
+	}
+	title = strings.TrimSpace(title)
+	if title == "" {
+		title = "Untitled finding"
+	}
+	t, err := scanTicket(d.QueryRowContext(ctx, `INSERT INTO tickets (source_type, external_finding_id, title, severity)
+		VALUES ('external_scanner', $1, $2, $3)
+		ON CONFLICT (external_finding_id) WHERE external_finding_id IS NOT NULL DO NOTHING
+		RETURNING `+ticketCols, externalFindingID, title, severity))
+	if err != nil {
+		return nil, false, err
+	}
+	if t != nil {
+		return t, true, nil
+	}
+	t, err = d.GetTicketByExternalFindingID(ctx, externalFindingID)
+	return t, false, err
+}
+
+func (d *DB) GetTicketByExternalFindingID(ctx context.Context, externalFindingID int64) (*Ticket, error) {
+	return scanTicket(d.QueryRowContext(ctx, `SELECT `+ticketCols+` FROM tickets WHERE external_finding_id=$1`, externalFindingID))
 }
 
 // TicketFilter narrows ListTickets; a zero-value field is not filtered on.
