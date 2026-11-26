@@ -13,7 +13,7 @@ func deployTestDB(t *testing.T) *DB {
 
 func TestDeploymentLifecycleHealthy(t *testing.T) {
 	d := deployTestDB(t)
-	dep, err := d.CreateDeployment(t.Context(), nil, "https://github.com/example/example.git", "abc123", "staging", 0)
+	dep, err := d.CreateDeployment(t.Context(), nil, "https://github.com/example/example.git", "abc123", "release", "staging", 0)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -22,6 +22,9 @@ func TestDeploymentLifecycleHealthy(t *testing.T) {
 	}
 	if dep.Environment != "staging" {
 		t.Errorf("environment = %q, want staging", dep.Environment)
+	}
+	if dep.Branch != "release" {
+		t.Errorf("branch = %q, want release", dep.Branch)
 	}
 
 	active, err := d.ListActiveDeployments(t.Context())
@@ -71,7 +74,7 @@ func TestDeploymentLifecycleHealthy(t *testing.T) {
 
 func TestDeploymentRollbackEventLifecycle(t *testing.T) {
 	d := deployTestDB(t)
-	dep, err := d.CreateDeployment(t.Context(), nil, "https://github.com/example/example.git", "deadbeef", "", 0)
+	dep, err := d.CreateDeployment(t.Context(), nil, "https://github.com/example/example.git", "deadbeef", "", "", 0)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -101,7 +104,7 @@ func TestDeploymentRollbackEventLifecycle(t *testing.T) {
 
 func TestRecordHealthCheckInvalidOutcome(t *testing.T) {
 	d := deployTestDB(t)
-	dep, err := d.CreateDeployment(t.Context(), nil, "https://github.com/example/example.git", "sha1", "", 0)
+	dep, err := d.CreateDeployment(t.Context(), nil, "https://github.com/example/example.git", "sha1", "", "", 0)
 	if err != nil {
 		t.Fatal(err)
 	}

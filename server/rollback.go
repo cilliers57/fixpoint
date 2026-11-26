@@ -57,7 +57,15 @@ func (g *GitRevertExecutor) Rollback(ctx context.Context, target deploymon.Targe
 	}
 	defer os.RemoveAll(workDir)
 
-	if _, err := runGit(ctx, gitPath, "", "clone", target.RepoURL, workDir); err != nil {
+	branch := target.Branch
+	if branch == "" {
+		branch = "main"
+	}
+	// --branch: a plain clone checks out the repo's default branch, which is
+	// not necessarily where CommitSHA lives — reverting against the wrong
+	// branch can conflict outright (a file the commit touched may not even
+	// exist there). Caught live: see db/migrations/0018_deployment_branch.sql.
+	if _, err := runGit(ctx, gitPath, "", "clone", "--branch", branch, target.RepoURL, workDir); err != nil {
 		return deploymon.RollbackResult{}, err
 	}
 	branchName := "revert/" + shortSHA(target.CommitSHA)
@@ -65,11 +73,18 @@ func (g *GitRevertExecutor) Rollback(ctx context.Context, target deploymon.Targe
 		return deploymon.RollbackResult{}, err
 	}
 	// -m 1 picks the mainline parent, needed when CommitSHA is a merge commit
-	// (the usual case: a merged PR). If it isn't a merge commit, -m 1 itself
-	// fails fast, so retry as a plain revert before giving up.
+	// (the usual case: a merged PR, unless the repo squash-merges). If it
+	// isn't a merge commit, -m 1 fails fast, so retry as a plain revert — but
+	// a failed revert leaves the working tree with unresolved conflicts, and
+	// git refuses to start a second revert on top of that ("unmerged
+	// files") regardless of whether that attempt would otherwise succeed.
+	// --abort first, caught the same way: live-tested, not assumed.
 	if _, err := runGit(ctx, gitPath, workDir, "revert", "--no-edit", "-m", "1", target.CommitSHA); err != nil {
+		if _, abortErr := runGit(ctx, gitPath, workDir, "revert", "--abort"); abortErr != nil {
+			log.Printf("[rollback] revert --abort after a failed -m 1 attempt also failed (continuing anyway): %v", abortErr)
+		}
 		if _, err2 := runGit(ctx, gitPath, workDir, "revert", "--no-edit", target.CommitSHA); err2 != nil {
-			return deploymon.RollbackResult{}, fmt.Errorf("revert failed both as a merge commit and a plain commit: %w", err)
+			return deploymon.RollbackResult{}, fmt.Errorf("revert failed as a merge commit (%v) and as a plain commit: %w", err, err2)
 		}
 	}
 	revertedSHA, err := runGit(ctx, gitPath, workDir, "rev-parse", "HEAD")

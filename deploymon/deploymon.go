@@ -25,10 +25,14 @@ const (
 )
 
 // Target is the deployment a MonitoringProvider checks or a RollbackExecutor
-// reverts.
+// reverts. Branch is the base branch CommitSHA actually lives on — a plain
+// git clone checks out a repo's default branch, which isn't necessarily
+// that one, so a RollbackExecutor needs it to clone/checkout the right
+// starting point before attempting a revert.
 type Target struct {
 	RepoURL     string
 	CommitSHA   string
+	Branch      string
 	Environment string
 }
 

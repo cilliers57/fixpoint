@@ -39,6 +39,7 @@ type Deployment struct {
 	PRTrackingID *int64    `json:"pr_tracking_id"`
 	RepoURL      string    `json:"repo_url"`
 	CommitSHA    string    `json:"commit_sha"`
+	Branch       string    `json:"branch"`
 	Environment  string    `json:"environment"`
 	Status       string    `json:"status"`
 	MonitorUntil time.Time `json:"monitor_until"`
@@ -46,24 +47,32 @@ type Deployment struct {
 	UpdatedAt    time.Time `json:"updated_at"`
 }
 
-const deploymentCols = `id, pr_tracking_id, repo_url, commit_sha, environment, status, monitor_until, created_at, updated_at`
+const deploymentCols = `id, pr_tracking_id, repo_url, commit_sha, branch, environment, status, monitor_until, created_at, updated_at`
 
 func scanDeployment(row interface{ Scan(...any) error }) (*Deployment, error) {
 	d := &Deployment{}
-	err := row.Scan(&d.ID, &d.PRTrackingID, &d.RepoURL, &d.CommitSHA, &d.Environment, &d.Status, &d.MonitorUntil, &d.CreatedAt, &d.UpdatedAt)
+	err := row.Scan(&d.ID, &d.PRTrackingID, &d.RepoURL, &d.CommitSHA, &d.Branch, &d.Environment, &d.Status, &d.MonitorUntil, &d.CreatedAt, &d.UpdatedAt)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, nil
 	}
 	return d, err
 }
 
-func (d *DB) CreateDeployment(ctx context.Context, prTrackingID *int64, repoURL, commitSHA, environment string, monitorFor time.Duration) (*Deployment, error) {
+// CreateDeployment records one watched rollout. branch is the base branch
+// the deployed commit actually lives on (needed to clone/checkout the right
+// starting point for a revert — a plain clone checks out the repo's default
+// branch, which is not necessarily where commitSHA is); it defaults to
+// "main" when empty, matching remediation_runs.base_branch's own default.
+func (d *DB) CreateDeployment(ctx context.Context, prTrackingID *int64, repoURL, commitSHA, branch, environment string, monitorFor time.Duration) (*Deployment, error) {
+	if branch == "" {
+		branch = "main"
+	}
 	if environment == "" {
 		environment = "staging"
 	}
-	return scanDeployment(d.QueryRowContext(ctx, `INSERT INTO dm_deployments (pr_tracking_id, repo_url, commit_sha, environment, monitor_until)
-		VALUES ($1, $2, $3, $4, now() + $5::interval) RETURNING `+deploymentCols,
-		prTrackingID, repoURL, commitSHA, environment, monitorFor.String()))
+	return scanDeployment(d.QueryRowContext(ctx, `INSERT INTO dm_deployments (pr_tracking_id, repo_url, commit_sha, branch, environment, monitor_until)
+		VALUES ($1, $2, $3, $4, $5, now() + $6::interval) RETURNING `+deploymentCols,
+		prTrackingID, repoURL, commitSHA, branch, environment, monitorFor.String()))
 }
 
 func (d *DB) GetDeployment(ctx context.Context, id int64) (*Deployment, error) {

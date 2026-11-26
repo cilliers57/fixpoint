@@ -69,7 +69,7 @@ func (dm *DeployMonitor) step(ctx context.Context) {
 }
 
 func (dm *DeployMonitor) checkOne(ctx context.Context, d *db.Deployment) {
-	target := deploymon.Target{RepoURL: d.RepoURL, CommitSHA: d.CommitSHA, Environment: d.Environment}
+	target := deploymon.Target{RepoURL: d.RepoURL, CommitSHA: d.CommitSHA, Branch: d.Branch, Environment: d.Environment}
 	samples, err := dm.provider.CheckHealth(ctx, target)
 	if err != nil {
 		log.Printf("[deploy-monitor] deployment %d: check health: %v", d.ID, err)
@@ -127,7 +127,7 @@ func (dm *DeployMonitor) triggerRollback(ctx context.Context, d *db.Deployment, 
 		log.Printf("[deploy-monitor] deployment %d: create rollback event: %v", d.ID, err)
 		return
 	}
-	target := deploymon.Target{RepoURL: d.RepoURL, CommitSHA: d.CommitSHA, Environment: d.Environment}
+	target := deploymon.Target{RepoURL: d.RepoURL, CommitSHA: d.CommitSHA, Branch: d.Branch, Environment: d.Environment}
 	result, err := dm.rollback.Rollback(ctx, target, reason)
 	if err != nil {
 		log.Printf("[deploy-monitor] deployment %d: rollback failed: %v", d.ID, err)
@@ -161,6 +161,7 @@ type startDeploymentRequest struct {
 	PRTrackingID   *int64 `json:"pr_tracking_id"`
 	RepoURL        string `json:"repo_url"`
 	CommitSHA      string `json:"commit_sha"`
+	Branch         string `json:"branch"`
 	Environment    string `json:"environment"`
 	MonitorMinutes int    `json:"monitor_minutes"`
 }
@@ -168,8 +169,11 @@ type startDeploymentRequest struct {
 // pgStartDeployment records a deployment and begins watching it. There is no
 // real CD webhook wired in yet (see docs/saas-plan/ARCHITECTURE.md's open
 // decisions): this is the manual trigger an operator (or, later, a CD
-// pipeline's own webhook) calls right after deploying.
-// POST /api/deploy {repo_url, commit_sha, environment?, pr_tracking_id?, monitor_minutes?}
+// pipeline's own webhook) calls right after deploying. branch is the base
+// branch commit_sha actually lives on (defaults to "main") — needed so a
+// rollback clones/checks out the right starting point, not just the repo's
+// default branch (caught live, see db/migrations/0018_deployment_branch.sql).
+// POST /api/deploy {repo_url, commit_sha, branch?, environment?, pr_tracking_id?, monitor_minutes?}
 func (s *Server) pgStartDeployment(w http.ResponseWriter, r *http.Request) {
 	pg := s.pg(w)
 	if pg == nil {
@@ -189,7 +193,7 @@ func (s *Server) pgStartDeployment(w http.ResponseWriter, r *http.Request) {
 	if request.MonitorMinutes > 0 {
 		window = time.Duration(request.MonitorMinutes) * time.Minute
 	}
-	dep, err := pg.CreateDeployment(r.Context(), request.PRTrackingID, request.RepoURL, request.CommitSHA, request.Environment, window)
+	dep, err := pg.CreateDeployment(r.Context(), request.PRTrackingID, request.RepoURL, request.CommitSHA, request.Branch, request.Environment, window)
 	if err != nil {
 		writeErr(w, http.StatusInternalServerError, err.Error())
 		return
@@ -255,6 +259,7 @@ type DeploymentDTO struct {
 	PRTrackingID string `json:"pr_tracking_id,omitempty"`
 	RepoURL      string `json:"repo_url"`
 	CommitSHA    string `json:"commit_sha"`
+	Branch       string `json:"branch"`
 	Environment  string `json:"environment"`
 	Status       string `json:"status"`
 	MonitorUntil string `json:"monitor_until"`
@@ -266,6 +271,7 @@ func deploymentDTO(d *db.Deployment) DeploymentDTO {
 		ID:           i64s(d.ID),
 		RepoURL:      d.RepoURL,
 		CommitSHA:    d.CommitSHA,
+		Branch:       d.Branch,
 		Environment:  d.Environment,
 		Status:       d.Status,
 		MonitorUntil: rfc3339(d.MonitorUntil),
