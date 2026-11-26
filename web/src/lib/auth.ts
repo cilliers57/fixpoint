@@ -1,3 +1,5 @@
+import { APP_CONFIG } from "@/config/app-config";
+
 const TOKEN_KEY = "artex_token";
 const COOKIE_MAX_AGE = 7 * 24 * 60 * 60; // 7 days (seconds)
 
@@ -37,8 +39,11 @@ export const auth = {
       if (parts.length !== 3) return null;
       // base64url → base64
       const payload = JSON.parse(atob(parts[1].replace(/-/g, "+").replace(/_/g, "/")));
-      const username: string = payload.sub ?? "ARTEX";
-      return { id: "1", name: username, username, email: "", avatar: "", role: "operator" };
+      // The backend's single operator account always authenticates under one fixed
+      // internal subject (server/auth.go); the UI shows the product name instead,
+      // same as the login screen's read-only username field.
+      const username: string = payload.sub ?? "operator";
+      return { id: "1", name: APP_CONFIG.name, username, email: "", avatar: "", role: "operator" };
     } catch {
       return null;
     }

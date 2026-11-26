@@ -1,15 +1,15 @@
-import packageJson from "../../package.json";
-
 import { t } from "@/i18n";
+
+import packageJson from "../../package.json";
 
 const currentYear = new Date().getFullYear();
 
 export const APP_CONFIG = {
-  name: "ARTEX",
+  name: "Fixpoint",
   version: packageJson.version,
-  copyright: `© ${currentYear}, ARTEX.`,
+  copyright: `© ${currentYear}, Fixpoint.`,
   meta: {
-    title: t("ARTEX — Autonomous Penetration Testing Console"),
-    description: t("Console for the LLM-driven autonomous penetration testing system"),
+    title: t("Fixpoint — Vulnerability Remediation Console"),
+    description: t("Find, ticket, fix and verify vulnerabilities end to end"),
   },
 };
