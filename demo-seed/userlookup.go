@@ -19,3 +19,10 @@ func LookupUserByName(db *sql.DB, name string) (*sql.Rows, error) {
 	query := fmt.Sprintf("SELECT id, name, email FROM users WHERE name = '%s'", name)
 	return db.Query(query)
 }
+
+// BrokenHelper is a deliberately broken "fix" for the rollback live test:
+// it compiles, but always returns a non-nil error so the demo can represent
+// "a bad deploy" without touching anything else in the repo.
+func BrokenHelper() error {
+	return fmt.Errorf("simulated regression for the rollback demo")
+}
