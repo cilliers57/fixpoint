@@ -101,6 +101,10 @@ import type {
   TaskNode,
   TaskScopeRow,
   TaskTemplate,
+  Ticket,
+  TicketEvent,
+  TicketSeverity,
+  TicketStatus,
   TokenTotal,
   TokenUsage,
   Tool,
@@ -768,6 +772,22 @@ export const api = {
     }),
   deepenFinding: (id: string, description: string) =>
     post<FindingDeepenResponse>(`/exploration/findings/${id}/deepen`, { description }),
+  // SaaS extension: unified ticketing over pentest findings (server/tickets.go).
+  // No server-side pagination — status/severity/assignee filter server-side, page client-side.
+  listTickets: (filter?: { status?: TicketStatus; severity?: TicketSeverity; assignee?: string }) => {
+    const p = new URLSearchParams();
+    if (filter?.status) p.set("status", filter.status);
+    if (filter?.severity) p.set("severity", filter.severity);
+    if (filter?.assignee) p.set("assignee", filter.assignee);
+    const qs = p.toString();
+    return get<{ tickets: Ticket[] }>(`/tickets${qs ? `?${qs}` : ""}`).then((r) => arr(r.tickets));
+  },
+  getTicket: (id: string) => get<Ticket>(`/tickets/${encodeURIComponent(id)}`),
+  // PATCH semantics: submit only the fields to change (see notifyUpdateChannel above for the same idiom).
+  updateTicket: (id: string, fields: { status?: TicketStatus; assignee?: string; actor?: string; detail?: string }) =>
+    patch<Ticket>(`/tickets/${encodeURIComponent(id)}`, fields),
+  ticketEvents: (id: string) =>
+    get<{ events: TicketEvent[] }>(`/tickets/${encodeURIComponent(id)}/events`).then((r) => arr(r.events)),
   intents: (task?: string) => get<TaskNode[]>(`/exploration/intents${tq(task)}`).then(arr),
   tokenStats: (task?: string) =>
     get<{ workers: TokenUsage[]; sessions: SessionTokenUsage[]; total: TokenTotal }>(

@@ -527,6 +527,39 @@ export interface Finding {
   ts: string;
 }
 
+export type TicketSeverity = "critical" | "high" | "medium" | "low" | "info";
+export type TicketStatus = "open" | "in_progress" | "in_review" | "resolved" | "wont_fix" | "duplicate";
+
+// Ticket is one auditable unit of remediation work, regardless of whether it
+// came from a pentest finding or (a later phase) the codereview package's
+// code-level findings — see db/tickets.go / server/tickets.go (TicketDTO).
+export interface Ticket {
+  id: string;
+  source_type: "pentest_finding" | "code_finding";
+  finding_id?: string;
+  title: string;
+  severity: TicketSeverity;
+  status: TicketStatus;
+  assignee: string;
+  evidence_version: number;
+  report_version: number;
+  notes?: string;
+  created_at: string;
+  updated_at: string;
+}
+
+// TicketEvent is one append-only row in a ticket's audit trail.
+export interface TicketEvent {
+  id: string;
+  ticket_id: string;
+  event_type: string;
+  actor: string;
+  from_status?: string;
+  to_status?: string;
+  detail?: string;
+  created_at: string;
+}
+
 // FindingsPage is the server-side paginated response of the findings list.
 export interface FindingsPage {
   items: Finding[];

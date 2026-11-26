@@ -77,6 +77,27 @@ const finding: Record<string, StatusMeta> = {
   risk_accepted: { label: t("Risk accepted"), tone: "violet" },
 };
 
+// SaaS extension: ticket severity mirrors `severity` above but with an extra
+// "info" level (for the codereview package's future lint/style-class findings).
+const ticketSeverity: Record<string, StatusMeta> = {
+  critical: { label: t("Critical"), tone: "rose" },
+  high: { label: t("High"), tone: "red" },
+  medium: { label: t("Medium"), tone: "amber" },
+  low: { label: t("Low"), tone: "slate" },
+  info: { label: t("Info"), tone: "blue" },
+};
+
+// Ticket remediation-workflow status — independent of the underlying
+// finding's own status (see db/migrations/0015_tickets.sql).
+const ticket: Record<string, StatusMeta> = {
+  open: { label: t("Open"), tone: "slate" },
+  in_progress: { label: t("In progress"), tone: "blue" },
+  in_review: { label: t("In review"), tone: "violet" },
+  resolved: { label: t("Resolved"), tone: "green" },
+  wont_fix: { label: t("Won't fix"), tone: "neutral" },
+  duplicate: { label: t("Duplicate"), tone: "neutral" },
+};
+
 const engine: Record<string, StatusMeta> = {
   exploring: { label: t("Exploring"), tone: "blue" },
   paused: { label: t("Paused"), tone: "amber" },
@@ -116,6 +137,8 @@ const maps = {
   task,
   severity,
   finding,
+  ticketSeverity,
+  ticket,
   engine,
   goal,
   audit,
