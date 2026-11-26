@@ -1,6 +1,7 @@
 package db
 
 import (
+	"errors"
 	"sync"
 	"testing"
 )
@@ -75,8 +76,8 @@ func TestCreateTicketForFindingIdempotent(t *testing.T) {
 
 func TestCreateTicketForFindingInvalidSeverity(t *testing.T) {
 	d, fid := ticketTestDB(t)
-	if _, _, err := d.CreateTicketForFinding(t.Context(), fid, "x", "catastrophic"); err == nil {
-		t.Fatal("want error for invalid severity")
+	if _, _, err := d.CreateTicketForFinding(t.Context(), fid, "x", "catastrophic"); !errors.Is(err, ErrTicketInvalidSeverity) {
+		t.Fatalf("err = %v, want ErrTicketInvalidSeverity", err)
 	}
 }
 
@@ -118,16 +119,12 @@ func TestUpdateTicketStatusInvalid(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := d.UpdateTicketStatus(t.Context(), tk.ID, "not_a_status", "operator", ""); err == nil {
-		t.Fatal("want error for invalid status")
+	if _, err := d.UpdateTicketStatus(t.Context(), tk.ID, "not_a_status", "operator", ""); !errors.Is(err, ErrTicketInvalidStatus) {
+		t.Fatalf("err = %v, want ErrTicketInvalidStatus", err)
 	}
-	if _, err := d.UpdateTicketStatus(t.Context(), 999999999, TicketResolved, "operator", ""); !errorsIsTicketNotFound(err) {
+	if _, err := d.UpdateTicketStatus(t.Context(), 999999999, TicketResolved, "operator", ""); !errors.Is(err, ErrTicketNotFound) {
 		t.Errorf("err = %v, want ErrTicketNotFound", err)
 	}
-}
-
-func errorsIsTicketNotFound(err error) bool {
-	return err == ErrTicketNotFound
 }
 
 func TestAssignTicketWritesEvent(t *testing.T) {

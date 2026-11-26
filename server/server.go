@@ -793,6 +793,12 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /api/task-templates", s.pgCreateTaskTemplate)
 	mux.HandleFunc("PATCH /api/task-templates/{id}", s.pgUpdateTaskTemplate)
 	mux.HandleFunc("DELETE /api/task-templates/{id}", s.pgDeleteTaskTemplate)
+
+	// SaaS extension: unified ticketing over pentest findings (server/tickets.go)
+	mux.HandleFunc("GET /api/tickets", s.pgListTickets)
+	mux.HandleFunc("GET /api/tickets/{id}", s.pgGetTicket)
+	mux.HandleFunc("PATCH /api/tickets/{id}", s.pgUpdateTicket)
+	mux.HandleFunc("GET /api/tickets/{id}/events", s.pgListTicketEvents)
 	mux.HandleFunc("GET /api/tasks/{id}", s.getTask)
 	mux.HandleFunc("GET /api/tasks/{id}/outcome", s.taskOutcome)
 	mux.HandleFunc("GET /api/tasks/{id}/lessons", s.taskLessons)

@@ -40,6 +40,8 @@ func validTicketSeverity(s string) bool {
 }
 
 var ErrTicketNotFound = errors.New("ticket not found")
+var ErrTicketInvalidStatus = errors.New("invalid ticket status")
+var ErrTicketInvalidSeverity = errors.New("invalid ticket severity")
 
 // Ticket is one auditable unit of remediation work, regardless of whether it
 // originated from ARTEX's own pentest findings or (in a later phase) the
@@ -107,7 +109,7 @@ func scanTicketEvent(row interface{ Scan(...any) error }) (*TicketEvent, error) 
 // fetched instead).
 func (d *DB) CreateTicketForFinding(ctx context.Context, findingID int64, title, severity string) (*Ticket, bool, error) {
 	if !validTicketSeverity(severity) {
-		return nil, false, fmt.Errorf("invalid ticket severity %q", severity)
+		return nil, false, fmt.Errorf("%w: %q", ErrTicketInvalidSeverity, severity)
 	}
 	title = strings.TrimSpace(title)
 	if title == "" {
@@ -179,7 +181,7 @@ func (d *DB) ListTickets(ctx context.Context, f TicketFilter) ([]*Ticket, error)
 // audit row are never allowed to diverge.
 func (d *DB) UpdateTicketStatus(ctx context.Context, id int64, newStatus, actor, detail string) (*Ticket, error) {
 	if !validTicketStatus(newStatus) {
-		return nil, fmt.Errorf("invalid ticket status %q", newStatus)
+		return nil, fmt.Errorf("%w: %q", ErrTicketInvalidStatus, newStatus)
 	}
 	tx, err := d.BeginTx(ctx, nil)
 	if err != nil {
