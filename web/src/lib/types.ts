@@ -535,8 +535,9 @@ export type TicketStatus = "open" | "in_progress" | "in_review" | "resolved" | "
 // code-level findings — see db/tickets.go / server/tickets.go (TicketDTO).
 export interface Ticket {
   id: string;
-  source_type: "pentest_finding" | "code_finding";
+  source_type: "pentest_finding" | "code_finding" | "external_scanner";
   finding_id?: string;
+  external_finding_id?: string;
   title: string;
   severity: TicketSeverity;
   status: TicketStatus;

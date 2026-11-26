@@ -15,18 +15,19 @@ const maxTicketRequestBytes = 16 << 10
 // FindingDTO, which this mirrors exactly (ids as JSON strings so a large
 // int64 never loses precision in JS's float64, explicit RFC3339 timestamps).
 type TicketDTO struct {
-	ID              string `json:"id"`
-	SourceType      string `json:"source_type"`
-	FindingID       string `json:"finding_id,omitempty"`
-	Title           string `json:"title"`
-	Severity        string `json:"severity"`
-	Status          string `json:"status"`
-	Assignee        string `json:"assignee"`
-	EvidenceVersion int    `json:"evidence_version"`
-	ReportVersion   int    `json:"report_version"`
-	Notes           string `json:"notes,omitempty"`
-	CreatedAt       string `json:"created_at"`
-	UpdatedAt       string `json:"updated_at"`
+	ID                string `json:"id"`
+	SourceType        string `json:"source_type"`
+	FindingID         string `json:"finding_id,omitempty"`
+	ExternalFindingID string `json:"external_finding_id,omitempty"`
+	Title             string `json:"title"`
+	Severity          string `json:"severity"`
+	Status            string `json:"status"`
+	Assignee          string `json:"assignee"`
+	EvidenceVersion   int    `json:"evidence_version"`
+	ReportVersion     int    `json:"report_version"`
+	Notes             string `json:"notes,omitempty"`
+	CreatedAt         string `json:"created_at"`
+	UpdatedAt         string `json:"updated_at"`
 }
 
 func ticketDTO(t *db.Ticket) TicketDTO {
@@ -45,6 +46,9 @@ func ticketDTO(t *db.Ticket) TicketDTO {
 	}
 	if t.FindingID != nil {
 		dto.FindingID = i64s(*t.FindingID)
+	}
+	if t.ExternalFindingID != nil {
+		dto.ExternalFindingID = i64s(*t.ExternalFindingID)
 	}
 	return dto
 }

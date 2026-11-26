@@ -74,6 +74,65 @@ func TestCreateTicketForFindingIdempotent(t *testing.T) {
 	}
 }
 
+func TestCreateTicketForExternalFindingIdempotent(t *testing.T) {
+	d := externalFindingTestDB(t)
+	f, err := d.RecordExternalFinding(t.Context(), RecordExternalFindingInput{
+		Worker: "trivy", Title: "vulnerable dependency", Severity: "high",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _, _ = d.Exec(`DELETE FROM external_findings WHERE id=$1`, f.ID) })
+
+	var wg sync.WaitGroup
+	var mu sync.Mutex
+	createdCount := 0
+	ids := make([]int64, 0, 8)
+	for range 8 {
+		wg.Go(func() {
+			tk, created, err := d.CreateTicketForExternalFinding(t.Context(), f.ID, "  Vulnerable dependency  ", "high")
+			if err != nil {
+				t.Error(err)
+				return
+			}
+			mu.Lock()
+			defer mu.Unlock()
+			ids = append(ids, tk.ID)
+			if created {
+				createdCount++
+			}
+		})
+	}
+	wg.Wait()
+	if createdCount != 1 {
+		t.Fatalf("createdCount = %d, want 1", createdCount)
+	}
+	for _, id := range ids {
+		if id != ids[0] {
+			t.Fatalf("duplicate tickets for one external finding: %v", ids)
+		}
+	}
+	got, err := d.GetTicket(t.Context(), ids[0])
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got == nil {
+		t.Fatal("ticket not found after create")
+	}
+	if got.SourceType != "external_scanner" {
+		t.Errorf("source_type = %q, want external_scanner", got.SourceType)
+	}
+	if got.FindingID != nil {
+		t.Errorf("finding_id = %v, want nil", got.FindingID)
+	}
+	if got.ExternalFindingID == nil || *got.ExternalFindingID != f.ID {
+		t.Errorf("external_finding_id = %v, want %d", got.ExternalFindingID, f.ID)
+	}
+	if got.Title != "Vulnerable dependency" {
+		t.Errorf("title = %q, want trimmed title", got.Title)
+	}
+}
+
 func TestCreateTicketForFindingInvalidSeverity(t *testing.T) {
 	d, fid := ticketTestDB(t)
 	if _, _, err := d.CreateTicketForFinding(t.Context(), fid, "x", "catastrophic"); !errors.Is(err, ErrTicketInvalidSeverity) {
