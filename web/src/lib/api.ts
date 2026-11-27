@@ -79,6 +79,9 @@ import type {
   PromptVersion,
   RemediationRun,
   RollbackEvent,
+  ScannerRun,
+  ScannerTool,
+  ScannerToolInfo,
   SessionTokenUsage,
   Settings,
   Severity,
@@ -820,6 +823,17 @@ export const api = {
     pr_tracking_id?: string;
     monitor_minutes?: number;
   }) => post<Deployment>("/deploy", fields),
+  // SaaS extension: the nine external-scanner integrations (tickets/0001-0009).
+  scannerTools: () => get<{ tools: ScannerToolInfo[] }>("/scanners").then((r) => arr(r.tools)),
+  runScanner: (
+    tool: ScannerTool,
+    fields: { repo_url?: string; branch?: string; target_url?: string; image?: string; schema_url?: string },
+  ) => post<{ run: ScannerRun }>(`/scanners/${encodeURIComponent(tool)}/run`, fields).then((r) => r.run),
+  scannerRuns: (tool?: ScannerTool) =>
+    get<{ runs: ScannerRun[] }>(`/scanners/runs${tool ? `?tool=${encodeURIComponent(tool)}` : ""}`).then((r) =>
+      arr(r.runs),
+    ),
+  scannerRun: (id: string) => get<{ run: ScannerRun }>(`/scanners/runs/${encodeURIComponent(id)}`).then((r) => r.run),
   intents: (task?: string) => get<TaskNode[]>(`/exploration/intents${tq(task)}`).then(arr),
   tokenStats: (task?: string) =>
     get<{ workers: TokenUsage[]; sessions: SessionTokenUsage[]; total: TokenTotal }>(
