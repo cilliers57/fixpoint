@@ -2769,5 +2769,22 @@
   "Won't fix": "Düzeltilmeyecek",
   "Monitoring": "İzleniyor",
   "Rolled back": "Geri alındı",
-  "Degraded": "Bozulmuş"
+  "Degraded": "Bozulmuş",
+  "Authorized target URL": "Yetkilendirilmiş hedef URL",
+  "Image, e.g. acme/widget:latest": "İmaj, örn. acme/widget:latest",
+  "Schema path or URL": "Şema yolu veya URL",
+  "Run": "Çalıştır",
+  "Scan started": "Tarama başlatıldı",
+  "Failed to start scan: {error}": "Tarama başlatılamadı: {error}",
+  "Scanners": "Tarayıcılar",
+  "Nine external security tools, each feeding the same ticket pipeline as ARTEX's own findings. A scanner marked unavailable has no binary on this server and will fail immediately if run.": "Dokuz harici güvenlik aracı, her biri ARTEX'in kendi bulgularıyla aynı bilet hattını besler. Kullanılamaz olarak işaretlenen bir tarayıcının bu sunucuda ikili dosyası yoktur ve çalıştırılırsa hemen başarısız olur.",
+  "Installed": "Kurulu",
+  "Not installed": "Kurulu değil",
+  "Scans a cloned repository": "Klonlanmış bir depoyu tarar",
+  "Scans a live target URL": "Canlı bir hedef URL'yi tarar",
+  "Lints a built container image": "Derlenmiş bir konteyner imajını denetler",
+  "Fuzzes an OpenAPI/GraphQL schema": "Bir OpenAPI/GraphQL şemasını fuzzer ile test eder",
+  "Recent runs": "Son çalıştırmalar",
+  "Started": "Başlatıldı",
+  "No scans run yet.": "Henüz tarama çalıştırılmadı."
 }

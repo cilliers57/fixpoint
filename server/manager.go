@@ -462,6 +462,10 @@ func NewManager(dir, proxyAddr string) (*Manager, error) {
 		pg.Close()
 		return nil, fmt.Errorf("recover remediation runs: %w", err)
 	}
+	if err := pg.RecoverScannerRuns(context.Background()); err != nil {
+		pg.Close()
+		return nil, fmt.Errorf("recover scanner runs: %w", err)
+	}
 	egress.SetProfile(startupNoiseProfile(pg))
 	if err := pg.EnsureLLMRecordsTable(); err != nil {
 		log.Printf("[llmrec] create table: %v", err)

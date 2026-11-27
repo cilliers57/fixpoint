@@ -619,6 +619,45 @@ export interface RollbackEvent {
   created_at: string;
 }
 
+// SaaS extension: the nine external-scanner integrations (tickets/0001-0009),
+// triggerable from Function > Scanners (server/scanners.go).
+export type ScannerTool =
+  | "trivy"
+  | "grype"
+  | "trufflehog"
+  | "checkov"
+  | "dockle"
+  | "nuclei"
+  | "sqlmap"
+  | "testssl"
+  | "schemathesis";
+
+export interface ScannerToolInfo {
+  tool: ScannerTool;
+  label: string;
+  available: boolean;
+  needs_repo: boolean;
+  needs_target: boolean;
+  needs_image: boolean;
+  needs_schema: boolean;
+}
+
+export interface ScannerRun {
+  id: string;
+  tool: ScannerTool;
+  status: "pending" | "running" | "completed" | "failed";
+  repo_url?: string;
+  branch?: string;
+  target_url?: string;
+  image?: string;
+  schema_url?: string;
+  findings_count: number;
+  error?: string;
+  created_at: string;
+  started_at?: string;
+  finished_at?: string;
+}
+
 // FindingsPage is the server-side paginated response of the findings list.
 export interface FindingsPage {
   items: Finding[];
@@ -1549,7 +1588,6 @@ export type TaskCredential = TaskCredentialInput & {
   created_at: string;
   updated_at: string;
 };
-
 
 export interface AssetInterceptRule {
   id: number;

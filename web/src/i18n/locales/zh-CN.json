@@ -2769,5 +2769,22 @@
   "Won't fix": "不予修复",
   "Monitoring": "监控中",
   "Rolled back": "已回滚",
-  "Degraded": "降级"
+  "Degraded": "降级",
+  "Authorized target URL": "已授权的目标 URL",
+  "Image, e.g. acme/widget:latest": "镜像，例如 acme/widget:latest",
+  "Schema path or URL": "Schema 路径或 URL",
+  "Run": "运行",
+  "Scan started": "扫描已启动",
+  "Failed to start scan: {error}": "启动扫描失败：{error}",
+  "Scanners": "扫描器",
+  "Nine external security tools, each feeding the same ticket pipeline as ARTEX's own findings. A scanner marked unavailable has no binary on this server and will fail immediately if run.": "九款外部安全工具，每一款都接入与 ARTEX 自身发现相同的工单流程。标记为不可用的扫描器在此服务器上没有对应的可执行文件，运行后会立即失败。",
+  "Installed": "已安装",
+  "Not installed": "未安装",
+  "Scans a cloned repository": "扫描一个克隆的代码仓库",
+  "Scans a live target URL": "扫描一个实时目标 URL",
+  "Lints a built container image": "检查一个已构建的容器镜像",
+  "Fuzzes an OpenAPI/GraphQL schema": "对 OpenAPI/GraphQL schema 进行模糊测试",
+  "Recent runs": "最近的运行",
+  "Started": "开始时间",
+  "No scans run yet.": "尚未运行任何扫描。"
 }

@@ -1,0 +1,161 @@
+package server
+
+import (
+	"context"
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/Autumn-27/artex/db"
+)
+
+func scannerTestServer(t *testing.T) (*Server, func(method, path, body string) *httptest.ResponseRecorder) {
+	t.Helper()
+	m, err := NewManager(t.TempDir(), "")
+	if err != nil {
+		db.SkipPGUnavailable(t, err)
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	s := New(ctx, m, t.TempDir(), t.TempDir(), t.TempDir())
+	t.Cleanup(func() { stopTestServer(t, s, cancel) })
+	h := s.Handler()
+	token, err := signJWT(s.jwtKey)
+	if err != nil {
+		t.Fatalf("sign jwt: %v", err)
+	}
+	do := func(method, path, body string) *httptest.ResponseRecorder {
+		var r *strings.Reader
+		if body == "" {
+			r = strings.NewReader("")
+		} else {
+			r = strings.NewReader(body)
+		}
+		req := httptest.NewRequest(method, path, r)
+		req.Header.Set("Authorization", "Bearer "+token)
+		req.Header.Set("Content-Type", "application/json")
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, req)
+		return rec
+	}
+	return s, do
+}
+
+func TestListScannerToolsReportsAllNine(t *testing.T) {
+	_, do := scannerTestServer(t)
+	rec := do("GET", "/api/scanners", "")
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status = %d, body = %s", rec.Code, rec.Body.String())
+	}
+	var out struct {
+		Tools []scannerToolDTO `json:"tools"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &out); err != nil {
+		t.Fatal(err)
+	}
+	if len(out.Tools) != 9 {
+		t.Fatalf("got %d tools, want 9: %+v", len(out.Tools), out.Tools)
+	}
+	seen := map[string]bool{}
+	for _, tool := range out.Tools {
+		seen[tool.Tool] = true
+	}
+	for _, want := range []string{"trivy", "grype", "trufflehog", "checkov", "dockle", "nuclei", "sqlmap", "testssl", "schemathesis"} {
+		if !seen[want] {
+			t.Errorf("missing tool %q in response: %+v", want, out.Tools)
+		}
+	}
+}
+
+func TestRunScannerValidatesRequiredInput(t *testing.T) {
+	_, do := scannerTestServer(t)
+
+	if rec := do("POST", "/api/scanners/not-a-tool/run", `{}`); rec.Code != http.StatusBadRequest {
+		t.Fatalf("unknown tool: status = %d, body = %s", rec.Code, rec.Body.String())
+	}
+	if rec := do("POST", "/api/scanners/trivy/run", `{}`); rec.Code != http.StatusBadRequest {
+		t.Fatalf("trivy without repo_url: status = %d, body = %s", rec.Code, rec.Body.String())
+	}
+	if rec := do("POST", "/api/scanners/nuclei/run", `{}`); rec.Code != http.StatusBadRequest {
+		t.Fatalf("nuclei without target_url: status = %d, body = %s", rec.Code, rec.Body.String())
+	}
+	if rec := do("POST", "/api/scanners/dockle/run", `{}`); rec.Code != http.StatusBadRequest {
+		t.Fatalf("dockle without image: status = %d, body = %s", rec.Code, rec.Body.String())
+	}
+	if rec := do("POST", "/api/scanners/schemathesis/run", `{}`); rec.Code != http.StatusBadRequest {
+		t.Fatalf("schemathesis without schema_url: status = %d, body = %s", rec.Code, rec.Body.String())
+	}
+}
+
+// TestRunScannerAcceptsAndEventuallyFails exercises the full create -> 202 ->
+// background job -> terminal status path for a target-based tool (no clone
+// step, so it reaches the scan itself fastest). The scan itself fails
+// because nuclei isn't installed in this test environment — that's the
+// point: it proves the job always reaches a terminal state and reports a
+// clear error, the same guarantee RunFixerJob gives remediation runs.
+func TestRunScannerAcceptsAndEventuallyFails(t *testing.T) {
+	s, do := scannerTestServer(t)
+
+	rec := do("POST", "/api/scanners/nuclei/run", `{"target_url":"https://example.test"}`)
+	if rec.Code != http.StatusAccepted {
+		t.Fatalf("status = %d, body = %s", rec.Code, rec.Body.String())
+	}
+	var created struct {
+		Run ScannerRunDTO `json:"run"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &created); err != nil {
+		t.Fatal(err)
+	}
+	if created.Run.Status != db.ScannerPending {
+		t.Fatalf("initial status = %q, want pending", created.Run.Status)
+	}
+
+	deadline := time.Now().Add(5 * time.Second)
+	var final ScannerRunDTO
+	for time.Now().Before(deadline) {
+		getRec := do("GET", "/api/scanners/runs/"+created.Run.ID, "")
+		if getRec.Code != http.StatusOK {
+			t.Fatalf("get run: status = %d, body = %s", getRec.Code, getRec.Body.String())
+		}
+		var got struct {
+			Run ScannerRunDTO `json:"run"`
+		}
+		if err := json.Unmarshal(getRec.Body.Bytes(), &got); err != nil {
+			t.Fatal(err)
+		}
+		final = got.Run
+		if final.Status == db.ScannerCompleted || final.Status == db.ScannerFailed {
+			break
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+	if final.Status != db.ScannerFailed {
+		t.Fatalf("final status = %q, want failed (nuclei is not installed in this environment)", final.Status)
+	}
+	if final.Error == "" {
+		t.Error("want a non-empty error message on a failed run")
+	}
+
+	listRec := do("GET", "/api/scanners/runs?tool=nuclei", "")
+	if listRec.Code != http.StatusOK {
+		t.Fatalf("list runs: status = %d, body = %s", listRec.Code, listRec.Body.String())
+	}
+	var list struct {
+		Runs []ScannerRunDTO `json:"runs"`
+	}
+	if err := json.Unmarshal(listRec.Body.Bytes(), &list); err != nil {
+		t.Fatal(err)
+	}
+	found := false
+	for _, r := range list.Runs {
+		if r.ID == created.Run.ID {
+			found = true
+		}
+	}
+	if !found {
+		t.Fatalf("run %s not found in ?tool=nuclei listing: %+v", created.Run.ID, list.Runs)
+	}
+	_ = s
+}
