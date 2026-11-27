@@ -39,6 +39,20 @@ export function fmtTicketTime(ts: string) {
 // end: colSpan on the empty/expanded rows must track TableHead count exactly.
 const COLUMN_COUNT = 6;
 
+// "pkg_fixed_version" -> "Pkg Fixed Version" — these keys are scanner-defined
+// data, not static UI copy (each of the 6 scanners that populate ticket
+// metadata has its own key set), so there's no i18n dictionary entry to look
+// up; humanizing the raw key is the whole treatment they get.
+function humanizeKey(key: string): string {
+  return key.replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
+}
+
+function humanizeMetaValue(value: unknown): string {
+  if (typeof value === "string") return value;
+  if (Array.isArray(value)) return value.map(humanizeMetaValue).join(", ");
+  return JSON.stringify(value);
+}
+
 function eventLine(ev: TicketEvent): string {
   switch (ev.event_type) {
     case "status_change":
@@ -197,6 +211,26 @@ export function TicketsTable({
                       />
                     </div>
                     {ticket.notes && <p className="whitespace-pre-line text-sm">{ticket.notes}</p>}
+                    {(ticket.vuln_class || (ticket.metadata && Object.keys(ticket.metadata).length > 0)) && (
+                      <div>
+                        <div className="text-muted-foreground mb-1 text-xs font-medium">{t("Details")}</div>
+                        <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm">
+                          {ticket.vuln_class && (
+                            <span>
+                              <span className="text-muted-foreground">{t("Category")}:</span>{" "}
+                              {humanizeKey(ticket.vuln_class)}
+                            </span>
+                          )}
+                          {ticket.metadata &&
+                            Object.entries(ticket.metadata).map(([key, value]) => (
+                              <span key={key}>
+                                <span className="text-muted-foreground">{humanizeKey(key)}:</span>{" "}
+                                {humanizeMetaValue(value)}
+                              </span>
+                            ))}
+                        </div>
+                      </div>
+                    )}
                     <div>
                       <div className="text-muted-foreground mb-1 text-xs font-medium">{t("Audit trail")}</div>
                       {eventsLoading[ticket.id] ? (

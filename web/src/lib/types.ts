@@ -545,6 +545,8 @@ export interface Ticket {
   evidence_version: number;
   report_version: number;
   notes?: string;
+  vuln_class?: string;
+  metadata?: Record<string, unknown>;
   created_at: string;
   updated_at: string;
 }

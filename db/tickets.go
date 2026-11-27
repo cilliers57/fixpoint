@@ -49,27 +49,29 @@ var ErrTicketInvalidSeverity = errors.New("invalid ticket severity")
 // or (in a later phase) the codereview/ package's code-level findings.
 // FindingID is nil for both of those other source types.
 type Ticket struct {
-	ID                int64     `json:"id"`
-	SourceType        string    `json:"source_type"`
-	FindingID         *int64    `json:"finding_id"`
-	ExternalFindingID *int64    `json:"external_finding_id"`
-	Title             string    `json:"title"`
-	Severity          string    `json:"severity"`
-	Status            string    `json:"status"`
-	Assignee          string    `json:"assignee"`
-	EvidenceVersion   int       `json:"evidence_version"`
-	ReportVersion     int       `json:"report_version"`
-	Notes             string    `json:"notes"`
-	CreatedAt         time.Time `json:"created_at"`
-	UpdatedAt         time.Time `json:"updated_at"`
+	ID                int64           `json:"id"`
+	SourceType        string          `json:"source_type"`
+	FindingID         *int64          `json:"finding_id"`
+	ExternalFindingID *int64          `json:"external_finding_id"`
+	Title             string          `json:"title"`
+	Severity          string          `json:"severity"`
+	Status            string          `json:"status"`
+	Assignee          string          `json:"assignee"`
+	EvidenceVersion   int             `json:"evidence_version"`
+	ReportVersion     int             `json:"report_version"`
+	Notes             string          `json:"notes"`
+	VulnClass         string          `json:"vuln_class"`
+	Metadata          json.RawMessage `json:"metadata"`
+	CreatedAt         time.Time       `json:"created_at"`
+	UpdatedAt         time.Time       `json:"updated_at"`
 }
 
-const ticketCols = `id, source_type, finding_id, external_finding_id, title, severity, status, assignee, evidence_version, report_version, notes, created_at, updated_at`
+const ticketCols = `id, source_type, finding_id, external_finding_id, title, severity, status, assignee, evidence_version, report_version, notes, vuln_class, metadata, created_at, updated_at`
 
 func scanTicket(row interface{ Scan(...any) error }) (*Ticket, error) {
 	t := &Ticket{}
 	err := row.Scan(&t.ID, &t.SourceType, &t.FindingID, &t.ExternalFindingID, &t.Title, &t.Severity, &t.Status, &t.Assignee,
-		&t.EvidenceVersion, &t.ReportVersion, &t.Notes, &t.CreatedAt, &t.UpdatedAt)
+		&t.EvidenceVersion, &t.ReportVersion, &t.Notes, &t.VulnClass, &t.Metadata, &t.CreatedAt, &t.UpdatedAt)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, nil
 	}
@@ -144,7 +146,12 @@ func (d *DB) GetTicketByFindingID(ctx context.Context, findingID int64) (*Ticket
 // idempotent-by-finding-ID shape, against external_finding_id instead of
 // finding_id. notes is typically db.ExternalFindingNotes's output — the
 // scanner's summary/evidence, since nothing else surfaces that detail.
-func (d *DB) CreateTicketForExternalFinding(ctx context.Context, externalFindingID int64, title, severity, notes string) (*Ticket, bool, error) {
+// vulnClass/metadata carry the same-named external_findings columns through
+// verbatim, so the structured per-scanner detail (CVE id, package/fixed
+// version, file/line, ...) that used to dead-end in that table is reachable
+// from the ticket itself; metadata of "" or nil is stored as "{}", mirroring
+// db.RecordExternalFinding's own defaulting.
+func (d *DB) CreateTicketForExternalFinding(ctx context.Context, externalFindingID int64, title, severity, notes, vulnClass string, metadata json.RawMessage) (*Ticket, bool, error) {
 	if !validTicketSeverity(severity) {
 		return nil, false, fmt.Errorf("%w: %q", ErrTicketInvalidSeverity, severity)
 	}
@@ -152,10 +159,13 @@ func (d *DB) CreateTicketForExternalFinding(ctx context.Context, externalFinding
 	if title == "" {
 		title = "Untitled finding"
 	}
-	t, err := scanTicket(d.QueryRowContext(ctx, `INSERT INTO tickets (source_type, external_finding_id, title, severity, notes)
-		VALUES ('external_scanner', $1, $2, $3, $4)
+	if len(metadata) == 0 {
+		metadata = json.RawMessage(`{}`)
+	}
+	t, err := scanTicket(d.QueryRowContext(ctx, `INSERT INTO tickets (source_type, external_finding_id, title, severity, notes, vuln_class, metadata)
+		VALUES ('external_scanner', $1, $2, $3, $4, $5, $6)
 		ON CONFLICT (external_finding_id) WHERE external_finding_id IS NOT NULL DO NOTHING
-		RETURNING `+ticketCols, externalFindingID, title, severity, notes))
+		RETURNING `+ticketCols, externalFindingID, title, severity, notes, vulnClass, metadata))
 	if err != nil {
 		return nil, false, err
 	}

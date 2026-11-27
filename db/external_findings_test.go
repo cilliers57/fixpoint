@@ -1,6 +1,7 @@
 package db
 
 import (
+	"encoding/json"
 	"errors"
 	"testing"
 )
@@ -77,6 +78,7 @@ func TestListExternalFindingsMissingTickets(t *testing.T) {
 	f, err := d.RecordExternalFinding(t.Context(), RecordExternalFindingInput{
 		Worker: "grype", Title: "listed finding", Severity: "medium",
 		Summary: "a vulnerable dependency", Evidence: "CVE-2099-0002 in example@1.0.0",
+		VulnClass: "vulnerable_dependency", Metadata: json.RawMessage(`{"cve":"CVE-2099-0002"}`),
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -99,8 +101,11 @@ func TestListExternalFindingsMissingTickets(t *testing.T) {
 	if match.Worker != "grype" || match.Summary != "a vulnerable dependency" || match.Evidence != "CVE-2099-0002 in example@1.0.0" {
 		t.Errorf("listed fields = %+v, want worker/summary/evidence carried through", match)
 	}
+	if match.VulnClass != "vulnerable_dependency" || !jsonEqual(t, string(match.Metadata), `{"cve":"CVE-2099-0002"}`) {
+		t.Errorf("listed fields = %+v, want vuln_class/metadata carried through too", match)
+	}
 
-	if _, _, err := d.CreateTicketForExternalFinding(t.Context(), f.ID, f.Title, f.Severity, ExternalFindingNotes(*match)); err != nil {
+	if _, _, err := d.CreateTicketForExternalFinding(t.Context(), f.ID, f.Title, f.Severity, ExternalFindingNotes(*match), match.VulnClass, match.Metadata); err != nil {
 		t.Fatal(err)
 	}
 
@@ -120,6 +125,9 @@ func TestListExternalFindingsMissingTickets(t *testing.T) {
 	}
 	if ticket == nil || ticket.Notes != "Found by grype.\n\na vulnerable dependency\n\nEvidence: CVE-2099-0002 in example@1.0.0" {
 		t.Fatalf("ticket notes = %+v, want the finding's summary/evidence", ticket)
+	}
+	if ticket.VulnClass != "vulnerable_dependency" || !jsonEqual(t, string(ticket.Metadata), `{"cve":"CVE-2099-0002"}`) {
+		t.Fatalf("ticket vuln_class/metadata = %q/%s, want the finding's values carried through onto the ticket itself", ticket.VulnClass, ticket.Metadata)
 	}
 }
 

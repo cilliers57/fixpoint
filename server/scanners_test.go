@@ -82,7 +82,13 @@ func TestRunScannerValidatesRequiredInput(t *testing.T) {
 		t.Fatalf("nuclei without target_url: status = %d, body = %s", rec.Code, rec.Body.String())
 	}
 	if rec := do("POST", "/api/scanners/dockle/run", `{}`); rec.Code != http.StatusBadRequest {
-		t.Fatalf("dockle without image: status = %d, body = %s", rec.Code, rec.Body.String())
+		t.Fatalf("dockle without repo or image: status = %d, body = %s", rec.Code, rec.Body.String())
+	}
+	if rec := do("POST", "/api/scanners/dockle/run", `{"repo_url":"https://github.com/a/a.git"}`); rec.Code != http.StatusBadRequest {
+		t.Fatalf("dockle with repo but no image: status = %d, body = %s", rec.Code, rec.Body.String())
+	}
+	if rec := do("POST", "/api/scanners/dockle/run", `{"image":"acme/widget:latest"}`); rec.Code != http.StatusBadRequest {
+		t.Fatalf("dockle with image but no repo: status = %d, body = %s", rec.Code, rec.Body.String())
 	}
 	if rec := do("POST", "/api/scanners/schemathesis/run", `{}`); rec.Code != http.StatusBadRequest {
 		t.Fatalf("schemathesis without schema_url: status = %d, body = %s", rec.Code, rec.Body.String())
@@ -192,6 +198,149 @@ func TestRunScannerBatchFansOutToolsAndRepos(t *testing.T) {
 	}
 	if seen["trivy"] != 2 || seen["checkov"] != 2 {
 		t.Fatalf("per-tool counts = %+v, want trivy=2 checkov=2", seen)
+	}
+
+	for _, c := range out.Created {
+		deadline := time.Now().Add(20 * time.Second)
+		var final ScannerRunDTO
+		for time.Now().Before(deadline) {
+			getRec := do("GET", "/api/scanners/runs/"+c.ID, "")
+			if getRec.Code != http.StatusOK {
+				t.Fatalf("get run: status = %d, body = %s", getRec.Code, getRec.Body.String())
+			}
+			var got struct {
+				Run ScannerRunDTO `json:"run"`
+			}
+			if err := json.Unmarshal(getRec.Body.Bytes(), &got); err != nil {
+				t.Fatal(err)
+			}
+			final = got.Run
+			if final.Status == db.ScannerCompleted || final.Status == db.ScannerFailed {
+				break
+			}
+			time.Sleep(20 * time.Millisecond)
+		}
+		if final.Status != db.ScannerCompleted && final.Status != db.ScannerFailed {
+			t.Fatalf("run %s (%s) did not reach a terminal state: %+v", c.ID, c.Tool, final)
+		}
+	}
+}
+
+// Dockle is the one scanner that needs two inputs at once (a repo, to check
+// for a Dockerfile, and an image, to actually lint) — this exercises the
+// fan-out logic that TestRunScannerBatchFansOutToolsAndRepos's single-need
+// tools don't: a repo-based tool whose job must also carry a shared,
+// non-repo field (image) onto every fanned-out run.
+func TestRunScannerBatchDockleNeedsRepoAndImage(t *testing.T) {
+	_, do := scannerTestServer(t)
+
+	// Image alone, no repo: NeedsRepo's branch runs with zero repos and reports it.
+	rec := do("POST", "/api/scanners/run-batch", `{"tools": ["dockle"], "image": "acme/widget:latest"}`)
+	if rec.Code != http.StatusBadRequest {
+		t.Fatalf("image-only: status = %d, body = %s", rec.Code, rec.Body.String())
+	}
+
+	// Repo alone, no image: the NeedsImage check fires before the repo fan-out runs at all.
+	rec = do("POST", "/api/scanners/run-batch", `{"tools": ["dockle"], "repos": [{"repo_url": "https://github.com/a/a.git"}]}`)
+	if rec.Code != http.StatusBadRequest {
+		t.Fatalf("repo-only: status = %d, body = %s", rec.Code, rec.Body.String())
+	}
+
+	// Both given: one job per repo, each carrying the one shared image.
+	body := `{
+		"tools": ["dockle"],
+		"repos": [{"repo_url": "https://github.com/a/a.git"}, {"repo_url": "https://github.com/b/b.git"}],
+		"image": "acme/widget:latest"
+	}`
+	rec = do("POST", "/api/scanners/run-batch", body)
+	if rec.Code != http.StatusAccepted {
+		t.Fatalf("both given: status = %d, body = %s", rec.Code, rec.Body.String())
+	}
+	var out struct {
+		Created []ScannerRunDTO     `json:"created"`
+		Errors  []scannerBatchError `json:"errors"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &out); err != nil {
+		t.Fatal(err)
+	}
+	if len(out.Created) != 2 || len(out.Errors) != 0 {
+		t.Fatalf("created = %d, errors = %d, want 2 created / 0 errors: %+v / %+v", len(out.Created), len(out.Errors), out.Created, out.Errors)
+	}
+	for _, c := range out.Created {
+		if c.Image != "acme/widget:latest" {
+			t.Errorf("run %s: image = %q, want the shared image carried onto every repo-fanned-out job", c.ID, c.Image)
+		}
+		if c.RepoURL == "" {
+			t.Errorf("run %s: repo_url is empty", c.ID)
+		}
+	}
+
+	for _, c := range out.Created {
+		deadline := time.Now().Add(20 * time.Second)
+		var final ScannerRunDTO
+		for time.Now().Before(deadline) {
+			getRec := do("GET", "/api/scanners/runs/"+c.ID, "")
+			if getRec.Code != http.StatusOK {
+				t.Fatalf("get run: status = %d, body = %s", getRec.Code, getRec.Body.String())
+			}
+			var got struct {
+				Run ScannerRunDTO `json:"run"`
+			}
+			if err := json.Unmarshal(getRec.Body.Bytes(), &got); err != nil {
+				t.Fatal(err)
+			}
+			final = got.Run
+			if final.Status == db.ScannerCompleted || final.Status == db.ScannerFailed {
+				break
+			}
+			time.Sleep(20 * time.Millisecond)
+		}
+		if final.Status != db.ScannerCompleted && final.Status != db.ScannerFailed {
+			t.Fatalf("run %s (dockle) did not reach a terminal state: %+v", c.ID, final)
+		}
+	}
+}
+
+// A batch can mix tools from different need-categories in one call (the
+// wizard's whole point); this proves a job never carries a field that
+// belongs to a DIFFERENT tool in the same batch — e.g. dockle's image must
+// never leak onto schemathesis's run just because they were launched together.
+func TestRunScannerBatchDoesNotLeakFieldsBetweenTools(t *testing.T) {
+	_, do := scannerTestServer(t)
+
+	body := `{
+		"tools": ["dockle", "nuclei", "schemathesis"],
+		"repos": [{"repo_url": "https://github.com/a/a.git"}],
+		"target_url": "https://example.test",
+		"image": "acme/widget:latest",
+		"schema_url": "https://example.test/openapi.json"
+	}`
+	rec := do("POST", "/api/scanners/run-batch", body)
+	if rec.Code != http.StatusAccepted {
+		t.Fatalf("status = %d, body = %s", rec.Code, rec.Body.String())
+	}
+	var out struct {
+		Created []ScannerRunDTO     `json:"created"`
+		Errors  []scannerBatchError `json:"errors"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &out); err != nil {
+		t.Fatal(err)
+	}
+	if len(out.Created) != 3 || len(out.Errors) != 0 {
+		t.Fatalf("created = %d, errors = %d, want 3 created / 0 errors: %+v / %+v", len(out.Created), len(out.Errors), out.Created, out.Errors)
+	}
+	byTool := map[string]ScannerRunDTO{}
+	for _, c := range out.Created {
+		byTool[c.Tool] = c
+	}
+	if dockleRun := byTool["dockle"]; dockleRun.RepoURL == "" || dockleRun.Image == "" || dockleRun.TargetURL != "" || dockleRun.SchemaURL != "" {
+		t.Errorf("dockle run = %+v, want only repo_url+image populated", dockleRun)
+	}
+	if nucleiRun := byTool["nuclei"]; nucleiRun.TargetURL == "" || nucleiRun.RepoURL != "" || nucleiRun.Image != "" || nucleiRun.SchemaURL != "" {
+		t.Errorf("nuclei run = %+v, want only target_url populated (no leaked image/repo/schema from the other tools in this batch)", nucleiRun)
+	}
+	if schemaRun := byTool["schemathesis"]; schemaRun.SchemaURL == "" || schemaRun.RepoURL != "" || schemaRun.Image != "" || schemaRun.TargetURL != "" {
+		t.Errorf("schemathesis run = %+v, want only schema_url populated (no leaked image/repo/target from the other tools in this batch)", schemaRun)
 	}
 
 	for _, c := range out.Created {
