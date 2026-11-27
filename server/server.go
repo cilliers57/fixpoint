@@ -806,6 +806,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/deploy", s.pgListDeployments)
 	mux.HandleFunc("GET /api/deploy/{id}", s.pgGetDeployment)
 	mux.HandleFunc("GET /api/scanners", s.pgListScannerTools)
+	mux.HandleFunc("POST /api/scanners/run-batch", s.pgRunScannerBatch)
 	mux.HandleFunc("POST /api/scanners/{tool}/run", s.pgRunScanner)
 	mux.HandleFunc("GET /api/scanners/runs", s.pgListScannerRuns)
 	mux.HandleFunc("GET /api/scanners/runs/{id}", s.pgGetScannerRun)

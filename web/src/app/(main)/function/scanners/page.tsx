@@ -2,7 +2,7 @@
 
 import * as React from "react";
 
-import { PlayIcon } from "lucide-react";
+import { ListChecksIcon, PlayIcon } from "lucide-react";
 import { toast } from "sonner";
 
 import { StatusBadge } from "@/components/status-badge";
@@ -16,6 +16,8 @@ import { intlLocale, t } from "@/i18n";
 import { api } from "@/lib/api";
 import { setVisibleInterval } from "@/lib/polling";
 import type { ScannerRun, ScannerTool, ScannerToolInfo } from "@/lib/types";
+
+import { ScannerWizard } from "./_components/scanner-wizard";
 
 const RUNS_COLUMN_COUNT = 6;
 
@@ -130,6 +132,7 @@ export default function ScannersPage() {
   const [runs, setRuns] = React.useState<ScannerRun[]>([]);
   const [runsLoaded, setRunsLoaded] = React.useState(false);
   const [submitting, setSubmitting] = React.useState<Record<string, boolean>>({});
+  const [wizardOpen, setWizardOpen] = React.useState(false);
 
   React.useEffect(() => {
     api
@@ -169,15 +172,32 @@ export default function ScannersPage() {
     }
   }
 
+  const toolsByTier: ScannerToolInfo[][] = [[], [], []];
+  for (const tool of tools ?? []) toolsByTier[tool.intrusiveness]?.push(tool);
+  const tierInfo = [
+    { title: t("Passive scans"), description: t("Reads only — never touches a live target.") },
+    { title: t("Verifying scans"), description: t("Makes live, non-mutating requests.") },
+    {
+      title: t("Active scans"),
+      description: t("Can change target state — use only against targets you are authorized to test."),
+    },
+  ];
+
   return (
     <div className="flex flex-col gap-4 p-4 md:p-6">
-      <div>
-        <h1 className="font-semibold text-2xl tracking-tight">{t("Scanners")}</h1>
-        <p className="text-muted-foreground text-sm">
-          {t(
-            "Nine external security tools, each feeding the same ticket pipeline as ARTEX's own findings. A scanner marked unavailable has no binary on this server and will fail immediately if run.",
-          )}
-        </p>
+      <div className="flex items-start justify-between gap-4">
+        <div>
+          <h1 className="font-semibold text-2xl tracking-tight">{t("Scanners")}</h1>
+          <p className="text-muted-foreground text-sm">
+            {t(
+              "Nine external security tools, each feeding the same ticket pipeline as ARTEX's own findings. A scanner marked unavailable has no binary on this server and will fail immediately if run.",
+            )}
+          </p>
+        </div>
+        <Button variant="outline" className="shrink-0" onClick={() => setWizardOpen(true)}>
+          <ListChecksIcon data-icon="inline-start" className="size-3.5" />
+          {t("Run multiple scanners")}
+        </Button>
       </div>
 
       {tools === null ? (
@@ -185,32 +205,45 @@ export default function ScannersPage() {
           <Spinner />
         </div>
       ) : (
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          {tools.map((tool) => (
-            <Card key={tool.tool} className="gap-3">
-              <CardHeader>
-                <CardTitle className="flex items-center justify-between text-base">
-                  {tool.label}
-                  <Badge variant={tool.available ? "default" : "secondary"} className="font-normal">
-                    {tool.available ? t("Installed") : t("Not installed")}
-                  </Badge>
-                </CardTitle>
-                <CardDescription>
-                  {tool.needs_repo && t("Scans a cloned repository")}
-                  {tool.needs_target && t("Scans a live target URL")}
-                  {tool.needs_image && t("Lints a built container image")}
-                  {tool.needs_schema && t("Fuzzes an OpenAPI/GraphQL schema")}
-                </CardDescription>
-              </CardHeader>
-              <CardContent>
-                <ScannerRunForm
-                  tool={tool}
-                  submitting={!!submitting[tool.tool]}
-                  onSubmit={(fields) => startRun(tool.tool, fields)}
-                />
-              </CardContent>
-            </Card>
-          ))}
+        <div className="flex flex-col gap-6">
+          {toolsByTier.map(
+            (group, tier) =>
+              group.length > 0 && (
+                <div key={tierInfo[tier].title} className="flex flex-col gap-3">
+                  <div>
+                    <h2 className="font-medium text-sm">{tierInfo[tier].title}</h2>
+                    <p className="text-muted-foreground text-xs">{tierInfo[tier].description}</p>
+                  </div>
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                    {group.map((tool) => (
+                      <Card key={tool.tool} className="gap-3">
+                        <CardHeader>
+                          <CardTitle className="flex items-center justify-between text-base">
+                            {tool.label}
+                            <Badge variant={tool.available ? "default" : "secondary"} className="font-normal">
+                              {tool.available ? t("Installed") : t("Not installed")}
+                            </Badge>
+                          </CardTitle>
+                          <CardDescription>
+                            {tool.needs_repo && t("Scans a cloned repository")}
+                            {tool.needs_target && t("Scans a live target URL")}
+                            {tool.needs_image && t("Lints a built container image")}
+                            {tool.needs_schema && t("Fuzzes an OpenAPI/GraphQL schema")}
+                          </CardDescription>
+                        </CardHeader>
+                        <CardContent>
+                          <ScannerRunForm
+                            tool={tool}
+                            submitting={!!submitting[tool.tool]}
+                            onSubmit={(fields) => startRun(tool.tool, fields)}
+                          />
+                        </CardContent>
+                      </Card>
+                    ))}
+                  </div>
+                </div>
+              ),
+          )}
         </div>
       )}
 
@@ -264,6 +297,13 @@ export default function ScannersPage() {
           )}
         </CardContent>
       </Card>
+
+      <ScannerWizard
+        tools={tools ?? []}
+        open={wizardOpen}
+        onOpenChange={setWizardOpen}
+        onLaunched={() => void loadRuns()}
+      />
     </div>
   );
 }
