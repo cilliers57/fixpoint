@@ -142,8 +142,9 @@ func (d *DB) GetTicketByFindingID(ctx context.Context, findingID int64) (*Ticket
 // CreateTicketForExternalFinding is CreateTicketForFinding's counterpart for
 // source_type='external_scanner' (db/external_findings.go): same
 // idempotent-by-finding-ID shape, against external_finding_id instead of
-// finding_id.
-func (d *DB) CreateTicketForExternalFinding(ctx context.Context, externalFindingID int64, title, severity string) (*Ticket, bool, error) {
+// finding_id. notes is typically db.ExternalFindingNotes's output — the
+// scanner's summary/evidence, since nothing else surfaces that detail.
+func (d *DB) CreateTicketForExternalFinding(ctx context.Context, externalFindingID int64, title, severity, notes string) (*Ticket, bool, error) {
 	if !validTicketSeverity(severity) {
 		return nil, false, fmt.Errorf("%w: %q", ErrTicketInvalidSeverity, severity)
 	}
@@ -151,10 +152,10 @@ func (d *DB) CreateTicketForExternalFinding(ctx context.Context, externalFinding
 	if title == "" {
 		title = "Untitled finding"
 	}
-	t, err := scanTicket(d.QueryRowContext(ctx, `INSERT INTO tickets (source_type, external_finding_id, title, severity)
-		VALUES ('external_scanner', $1, $2, $3)
+	t, err := scanTicket(d.QueryRowContext(ctx, `INSERT INTO tickets (source_type, external_finding_id, title, severity, notes)
+		VALUES ('external_scanner', $1, $2, $3, $4)
 		ON CONFLICT (external_finding_id) WHERE external_finding_id IS NOT NULL DO NOTHING
-		RETURNING `+ticketCols, externalFindingID, title, severity))
+		RETURNING `+ticketCols, externalFindingID, title, severity, notes))
 	if err != nil {
 		return nil, false, err
 	}

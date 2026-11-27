@@ -84,18 +84,25 @@ func (d *DB) GetExternalFinding(ctx context.Context, id int64) (*ExternalFinding
 }
 
 // ExternalFindingForTicketSync mirrors FindingForTicketSync (db/tickets.go)
-// for the external_findings sibling table.
+// for the external_findings sibling table. Worker/Summary/Evidence ride
+// along so server.TicketSync can fold them into the new ticket's notes —
+// otherwise a scanner's actual evidence (which CVE, which file, the sqlmap
+// payload that confirmed an injection, ...) would exist only in this table,
+// with no ticket-side trace of it.
 type ExternalFindingForTicketSync struct {
 	ID       int64
 	Title    string
 	Severity string
+	Worker   string
+	Summary  string
+	Evidence string
 }
 
 // ListExternalFindingsMissingTickets is server.TicketSync's second source
 // (alongside ListFindingsMissingTickets), turned into tickets via
 // CreateTicketForExternalFinding (db/tickets.go).
 func (d *DB) ListExternalFindingsMissingTickets(ctx context.Context) ([]ExternalFindingForTicketSync, error) {
-	rows, err := d.QueryContext(ctx, `SELECT f.id, f.title, f.severity
+	rows, err := d.QueryContext(ctx, `SELECT f.id, f.title, f.severity, f.worker, f.summary, f.evidence
 		FROM external_findings f
 		WHERE NOT EXISTS (SELECT 1 FROM tickets t WHERE t.external_finding_id = f.id)
 		ORDER BY f.id`)
@@ -106,10 +113,27 @@ func (d *DB) ListExternalFindingsMissingTickets(ctx context.Context) ([]External
 	out := []ExternalFindingForTicketSync{}
 	for rows.Next() {
 		var f ExternalFindingForTicketSync
-		if err := rows.Scan(&f.ID, &f.Title, &f.Severity); err != nil {
+		if err := rows.Scan(&f.ID, &f.Title, &f.Severity, &f.Worker, &f.Summary, &f.Evidence); err != nil {
 			return nil, err
 		}
 		out = append(out, f)
 	}
 	return out, rows.Err()
+}
+
+// ExternalFindingNotes formats one external finding's summary/evidence into
+// the plain-text ticket.notes a newly created ticket gets — the only place
+// this detail becomes visible anywhere in the UI, since nothing exposes
+// external_findings rows directly (see db/migrations/0019's doc comment on
+// why this table is separate from the AI-pentest finding model findings
+// already render against).
+func ExternalFindingNotes(f ExternalFindingForTicketSync) string {
+	notes := fmt.Sprintf("Found by %s.", f.Worker)
+	if f.Summary != "" {
+		notes += "\n\n" + f.Summary
+	}
+	if f.Evidence != "" {
+		notes += "\n\nEvidence: " + f.Evidence
+	}
+	return notes
 }
