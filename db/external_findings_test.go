@@ -76,6 +76,7 @@ func TestListExternalFindingsMissingTickets(t *testing.T) {
 	d := externalFindingTestDB(t)
 	f, err := d.RecordExternalFinding(t.Context(), RecordExternalFindingInput{
 		Worker: "grype", Title: "listed finding", Severity: "medium",
+		Summary: "a vulnerable dependency", Evidence: "CVE-2099-0002 in example@1.0.0",
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -86,17 +87,20 @@ func TestListExternalFindingsMissingTickets(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	found := false
-	for _, m := range missing {
+	var match *ExternalFindingForTicketSync
+	for i, m := range missing {
 		if m.ID == f.ID {
-			found = true
+			match = &missing[i]
 		}
 	}
-	if !found {
+	if match == nil {
 		t.Fatalf("ListExternalFindingsMissingTickets did not include finding %d", f.ID)
 	}
+	if match.Worker != "grype" || match.Summary != "a vulnerable dependency" || match.Evidence != "CVE-2099-0002 in example@1.0.0" {
+		t.Errorf("listed fields = %+v, want worker/summary/evidence carried through", match)
+	}
 
-	if _, _, err := d.CreateTicketForExternalFinding(t.Context(), f.ID, f.Title, f.Severity); err != nil {
+	if _, _, err := d.CreateTicketForExternalFinding(t.Context(), f.ID, f.Title, f.Severity, ExternalFindingNotes(*match)); err != nil {
 		t.Fatal(err)
 	}
 
@@ -108,5 +112,49 @@ func TestListExternalFindingsMissingTickets(t *testing.T) {
 		if m.ID == f.ID {
 			t.Fatalf("finding %d still listed as missing a ticket after creating one", f.ID)
 		}
+	}
+
+	ticket, err := d.GetTicketByExternalFindingID(t.Context(), f.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if ticket == nil || ticket.Notes != "Found by grype.\n\na vulnerable dependency\n\nEvidence: CVE-2099-0002 in example@1.0.0" {
+		t.Fatalf("ticket notes = %+v, want the finding's summary/evidence", ticket)
+	}
+}
+
+func TestExternalFindingNotes(t *testing.T) {
+	cases := []struct {
+		name string
+		in   ExternalFindingForTicketSync
+		want string
+	}{
+		{
+			name: "summary and evidence",
+			in:   ExternalFindingForTicketSync{Worker: "trivy", Summary: "a bug", Evidence: "proof"},
+			want: "Found by trivy.\n\na bug\n\nEvidence: proof",
+		},
+		{
+			name: "summary only",
+			in:   ExternalFindingForTicketSync{Worker: "dockle", Summary: "a bug"},
+			want: "Found by dockle.\n\na bug",
+		},
+		{
+			name: "evidence only",
+			in:   ExternalFindingForTicketSync{Worker: "nuclei", Evidence: "proof"},
+			want: "Found by nuclei.\n\nEvidence: proof",
+		},
+		{
+			name: "neither",
+			in:   ExternalFindingForTicketSync{Worker: "testssl"},
+			want: "Found by testssl.",
+		},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			if got := ExternalFindingNotes(c.in); got != c.want {
+				t.Errorf("ExternalFindingNotes(%+v) = %q, want %q", c.in, got, c.want)
+			}
+		})
 	}
 }

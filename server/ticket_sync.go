@@ -80,7 +80,7 @@ func (ts *TicketSync) step(ctx context.Context) {
 		if ctx.Err() != nil {
 			return
 		}
-		if _, created, err := ts.pg.CreateTicketForExternalFinding(ctx, f.ID, f.Title, f.Severity); err != nil {
+		if _, created, err := ts.pg.CreateTicketForExternalFinding(ctx, f.ID, f.Title, f.Severity, db.ExternalFindingNotes(f)); err != nil {
 			log.Printf("[ticket-sync] create ticket for external finding %d: %v", f.ID, err)
 		} else if created {
 			log.Printf("[ticket-sync] created ticket for external finding %d (%s)", f.ID, f.Severity)

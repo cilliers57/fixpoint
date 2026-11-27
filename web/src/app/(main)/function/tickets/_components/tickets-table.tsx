@@ -196,7 +196,7 @@ export function TicketsTable({
                         }}
                       />
                     </div>
-                    {ticket.notes && <p className="text-sm">{ticket.notes}</p>}
+                    {ticket.notes && <p className="whitespace-pre-line text-sm">{ticket.notes}</p>}
                     <div>
                       <div className="text-muted-foreground mb-1 text-xs font-medium">{t("Audit trail")}</div>
                       {eventsLoading[ticket.id] ? (

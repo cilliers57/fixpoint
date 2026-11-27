@@ -31,6 +31,7 @@ func TestTicketSyncCoversBothFindingSources(t *testing.T) {
 
 	ef, err := m.pg.RecordExternalFinding(t.Context(), db.RecordExternalFindingInput{
 		Worker: "trivy", Title: "ticket-sync external test", Severity: "medium",
+		Summary: "a vulnerable dependency", Evidence: "CVE-2099-0003 in example@2.0.0",
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -57,6 +58,9 @@ func TestTicketSyncCoversBothFindingSources(t *testing.T) {
 	}
 	if etk.SourceType != "external_scanner" {
 		t.Errorf("source_type = %q, want external_scanner", etk.SourceType)
+	}
+	if etk.Notes != "Found by trivy.\n\na vulnerable dependency\n\nEvidence: CVE-2099-0003 in example@2.0.0" {
+		t.Errorf("notes = %q, want the finding's summary/evidence", etk.Notes)
 	}
 
 	// Re-running step is idempotent: no duplicate tickets for either source.
