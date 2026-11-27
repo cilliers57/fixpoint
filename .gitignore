@@ -16,6 +16,9 @@ web/tsconfig.tsbuildinfo
 web/next-env.d.ts
 *.local
 
+# mcp-server (Claude Desktop connector)
+mcp-server/node_modules/
+
 # development tools
 .playwright-mcp/
 .playwright-cli/
