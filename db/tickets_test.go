@@ -90,7 +90,7 @@ func TestCreateTicketForExternalFindingIdempotent(t *testing.T) {
 	ids := make([]int64, 0, 8)
 	for range 8 {
 		wg.Go(func() {
-			tk, created, err := d.CreateTicketForExternalFinding(t.Context(), f.ID, "  Vulnerable dependency  ", "high", "Found by trivy.\n\nEvidence: CVE-2099-0001 in lodash@4.17.15")
+			tk, created, err := d.CreateTicketForExternalFinding(t.Context(), f.ID, "  Vulnerable dependency  ", "high", "Found by trivy.\n\nEvidence: CVE-2099-0001 in lodash@4.17.15", "vulnerable_dependency", nil)
 			if err != nil {
 				t.Error(err)
 				return
@@ -133,6 +133,12 @@ func TestCreateTicketForExternalFindingIdempotent(t *testing.T) {
 	}
 	if got.Notes != "Found by trivy.\n\nEvidence: CVE-2099-0001 in lodash@4.17.15" {
 		t.Errorf("notes = %q, want the scanner's summary/evidence", got.Notes)
+	}
+	if got.VulnClass != "vulnerable_dependency" {
+		t.Errorf("vuln_class = %q, want vulnerable_dependency", got.VulnClass)
+	}
+	if string(got.Metadata) != "{}" {
+		t.Errorf("metadata = %s, want the nil input defaulted to {}", got.Metadata)
 	}
 }
 

@@ -60,7 +60,11 @@ type scannerTool struct {
 // Ordered least to most intrusive; GET /api/scanners and the UI both just
 // render this order, so there is one place that decides it.
 var scannerTools = []scannerTool{
-	{Tool: db.ScannerDockle, Label: "Dockle", Binary: "dockle", Intrusiveness: IntrusivenessPassive, NeedsImage: true},
+	// Dockle lints an already-built image, but only runs at all when the
+	// checkout it's told about actually has a Dockerfile (dockle.HasDockerfile)
+	// — so it needs a repo clone (for that gate) *and* an image (to lint),
+	// the only tool in this registry that needs two inputs simultaneously.
+	{Tool: db.ScannerDockle, Label: "Dockle", Binary: "dockle", Intrusiveness: IntrusivenessPassive, NeedsRepo: true, NeedsImage: true},
 	{Tool: db.ScannerTestssl, Label: "testssl.sh", Binary: "testssl.sh", Intrusiveness: IntrusivenessPassive, NeedsTarget: true},
 	{Tool: db.ScannerCheckov, Label: "Checkov", Binary: "checkov", Intrusiveness: IntrusivenessPassive, NeedsRepo: true},
 	{Tool: db.ScannerTrivy, Label: "Trivy", Binary: "trivy", Intrusiveness: IntrusivenessPassive, NeedsRepo: true},
@@ -222,38 +226,54 @@ func (s *Server) pgRunScannerBatch(w http.ResponseWriter, r *http.Request) {
 			errs = append(errs, scannerBatchError{Tool: tool, Message: "unknown scanner tool"})
 			continue
 		}
-		switch {
-		case def.NeedsRepo:
+		// Independent checks, not a switch: a tool can need more than one of
+		// these at once (Dockle needs both a repo and an image), so every
+		// applicable requirement must be validated and carried onto the job,
+		// not just whichever case matches first.
+		if def.NeedsTarget && strings.TrimSpace(req.TargetURL) == "" {
+			errs = append(errs, scannerBatchError{Tool: tool, Message: def.Label + " needs a target URL"})
+			continue
+		}
+		if def.NeedsImage && strings.TrimSpace(req.Image) == "" {
+			errs = append(errs, scannerBatchError{Tool: tool, Message: def.Label + " needs an image"})
+			continue
+		}
+		if def.NeedsSchema && strings.TrimSpace(req.SchemaURL) == "" {
+			errs = append(errs, scannerBatchError{Tool: tool, Message: def.Label + " needs a schema path or URL"})
+			continue
+		}
+		// Only this tool's own needed fields, never another selected tool's —
+		// a batch can mix tools from different need-categories (e.g. a
+		// schema-only tool alongside a repo+image tool), and db.ScannerRun's
+		// own contract (db/scanner_runs.go) is that only the fields relevant
+		// to Tool are populated, the rest stay "".
+		j := job{tool: tool}
+		if def.NeedsTarget {
+			j.target = req.TargetURL
+		}
+		if def.NeedsImage {
+			j.image = req.Image
+		}
+		if def.NeedsSchema {
+			j.schema = req.SchemaURL
+		}
+		if def.NeedsRepo {
 			repos := 0
 			for _, repo := range req.Repos {
 				if strings.TrimSpace(repo.RepoURL) == "" {
 					continue
 				}
-				jobs = append(jobs, job{tool: tool, repoURL: repo.RepoURL, branch: repo.Branch})
+				repoJob := j
+				repoJob.repoURL, repoJob.branch = repo.RepoURL, repo.Branch
+				jobs = append(jobs, repoJob)
 				repos++
 			}
 			if repos == 0 {
 				errs = append(errs, scannerBatchError{Tool: tool, Message: def.Label + " needs at least one repo"})
 			}
-		case def.NeedsTarget:
-			if strings.TrimSpace(req.TargetURL) == "" {
-				errs = append(errs, scannerBatchError{Tool: tool, Message: def.Label + " needs a target URL"})
-				continue
-			}
-			jobs = append(jobs, job{tool: tool, target: req.TargetURL})
-		case def.NeedsImage:
-			if strings.TrimSpace(req.Image) == "" {
-				errs = append(errs, scannerBatchError{Tool: tool, Message: def.Label + " needs an image"})
-				continue
-			}
-			jobs = append(jobs, job{tool: tool, image: req.Image})
-		case def.NeedsSchema:
-			if strings.TrimSpace(req.SchemaURL) == "" {
-				errs = append(errs, scannerBatchError{Tool: tool, Message: def.Label + " needs a schema path or URL"})
-				continue
-			}
-			jobs = append(jobs, job{tool: tool, schema: req.SchemaURL})
+			continue
 		}
+		jobs = append(jobs, j)
 	}
 	if len(jobs) > maxScannerBatchJobs {
 		writeErr(w, http.StatusBadRequest, fmt.Sprintf("%d scans requested, max %d per batch", len(jobs), maxScannerBatchJobs))
@@ -452,7 +472,7 @@ func (s *Server) RunScannerJob(ctx context.Context, run *db.ScannerRun) {
 		count, err = checkov.Run(ctx, pg, workDir, run.RepoURL, run.Branch)
 	case db.ScannerDockle:
 		var findings []*db.ExternalFinding
-		findings, err = dockle.Scan(ctx, pg, dockle.Config{Image: run.Image})
+		findings, err = dockle.Scan(ctx, pg, dockle.Config{WorkDir: workDir, Image: run.Image, RepoURL: run.RepoURL, CommitSHA: run.Branch})
 		count = len(findings)
 	case db.ScannerNuclei:
 		count, err = nuclei.Scan(ctx, pg, run.TargetURL)

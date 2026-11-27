@@ -145,3 +145,90 @@ func TestTicketRoutes(t *testing.T) {
 		t.Fatalf("unauthenticated list status=%d, want 401", rec2.Code)
 	}
 }
+
+// TestTicketDTOOmitsEmptyMetadataButKeepsRealMetadata exercises ticketDTO's
+// vuln_class/metadata handling through the actual HTTP response, not just
+// db.Ticket directly: a pentest_finding ticket (no structured side-channel)
+// must show neither field at all, while an external_scanner ticket built
+// with real vuln_class/metadata must show both, verbatim.
+func TestTicketDTOOmitsEmptyMetadataButKeepsRealMetadata(t *testing.T) {
+	m, err := NewManager(t.TempDir(), "")
+	if err != nil {
+		db.SkipPGUnavailable(t, err)
+	}
+	defer m.Close()
+
+	td := t.TempDir()
+	ctx, cancel := context.WithCancel(context.Background())
+	s := New(ctx, m, td, td, td)
+	defer stopTestServer(t, s, cancel)
+	h := s.Handler()
+	token, err := signJWT(s.jwtKey)
+	if err != nil {
+		t.Fatalf("sign jwt: %v", err)
+	}
+	do := func(method, path string) *httptest.ResponseRecorder {
+		req := httptest.NewRequest(method, path, strings.NewReader(""))
+		req.Header.Set("Authorization", "Bearer "+token)
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, req)
+		return rec
+	}
+
+	fid, err := m.pg.AddFinding(0, 0, "dto-metadata-test", "plain finding", "medium", "summary", "evidence", "worker", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _, _ = m.pg.Exec(`DELETE FROM findings WHERE id=$1`, fid) }()
+	plainTicket, _, err := m.pg.CreateTicketForFinding(t.Context(), fid, "plain finding", "medium")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	ef, err := m.pg.RecordExternalFinding(t.Context(), db.RecordExternalFindingInput{
+		Worker: "trivy", Title: "dto-metadata-test scanner finding", Severity: "high",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _, _ = m.pg.Exec(`DELETE FROM external_findings WHERE id=$1`, ef.ID) }()
+	scannerTicket, _, err := m.pg.CreateTicketForExternalFinding(t.Context(), ef.ID, "dto-metadata-test scanner finding", "high", "notes",
+		"vulnerable_dependency", json.RawMessage(`{"cve":"CVE-2099-0003"}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	var plainDTO TicketDTO
+	rec := do(http.MethodGet, "/api/tickets/"+strconv.FormatInt(plainTicket.ID, 10))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("get plain ticket: status=%d body=%s", rec.Code, rec.Body.String())
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &plainDTO); err != nil {
+		t.Fatal(err)
+	}
+	if plainDTO.VulnClass != "" || len(plainDTO.Metadata) != 0 {
+		t.Errorf("pentest_finding ticket DTO = %+v, want vuln_class/metadata both omitted", plainDTO)
+	}
+	if strings.Contains(rec.Body.String(), `"metadata"`) {
+		t.Errorf("pentest_finding ticket JSON contains a \"metadata\" key at all: %s", rec.Body.String())
+	}
+
+	var scannerDTO TicketDTO
+	rec = do(http.MethodGet, "/api/tickets/"+strconv.FormatInt(scannerTicket.ID, 10))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("get scanner ticket: status=%d body=%s", rec.Code, rec.Body.String())
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &scannerDTO); err != nil {
+		t.Fatal(err)
+	}
+	if scannerDTO.VulnClass != "vulnerable_dependency" {
+		t.Errorf("external_scanner ticket vuln_class = %q, want vulnerable_dependency", scannerDTO.VulnClass)
+	}
+	var meta map[string]string
+	if err := json.Unmarshal(scannerDTO.Metadata, &meta); err != nil {
+		t.Fatalf("decode metadata: %v (raw: %s)", err, scannerDTO.Metadata)
+	}
+	if meta["cve"] != "CVE-2099-0003" {
+		t.Errorf("external_scanner ticket metadata = %+v, want cve=CVE-2099-0003", meta)
+	}
+}

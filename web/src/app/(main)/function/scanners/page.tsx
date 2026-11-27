@@ -57,11 +57,14 @@ function ScannerRunForm({
   const [image, setImage] = React.useState("");
   const [schemaURL, setSchemaURL] = React.useState("");
 
+  // AND, not OR: a tool can need more than one of these at once (Dockle
+  // needs both a repo and an image), so every applicable field must be
+  // filled, not just any one of them.
   const ready =
-    (tool.needs_repo && repoUrl.trim() !== "") ||
-    (tool.needs_target && targetURL.trim() !== "") ||
-    (tool.needs_image && image.trim() !== "") ||
-    (tool.needs_schema && schemaURL.trim() !== "");
+    (!tool.needs_repo || repoUrl.trim() !== "") &&
+    (!tool.needs_target || targetURL.trim() !== "") &&
+    (!tool.needs_image || image.trim() !== "") &&
+    (!tool.needs_schema || schemaURL.trim() !== "");
 
   function submit() {
     onSubmit({
@@ -225,10 +228,14 @@ export default function ScannersPage() {
                             </Badge>
                           </CardTitle>
                           <CardDescription>
-                            {tool.needs_repo && t("Scans a cloned repository")}
-                            {tool.needs_target && t("Scans a live target URL")}
-                            {tool.needs_image && t("Lints a built container image")}
-                            {tool.needs_schema && t("Fuzzes an OpenAPI/GraphQL schema")}
+                            {[
+                              tool.needs_repo && t("Scans a cloned repository"),
+                              tool.needs_target && t("Scans a live target URL"),
+                              tool.needs_image && t("Lints a built container image"),
+                              tool.needs_schema && t("Fuzzes an OpenAPI/GraphQL schema"),
+                            ]
+                              .filter(Boolean)
+                              .join(" + ")}
                           </CardDescription>
                         </CardHeader>
                         <CardContent>
