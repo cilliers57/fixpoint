@@ -193,6 +193,31 @@ func TestRunScannerBatchFansOutToolsAndRepos(t *testing.T) {
 	if seen["trivy"] != 2 || seen["checkov"] != 2 {
 		t.Fatalf("per-tool counts = %+v, want trivy=2 checkov=2", seen)
 	}
+
+	for _, c := range out.Created {
+		deadline := time.Now().Add(20 * time.Second)
+		var final ScannerRunDTO
+		for time.Now().Before(deadline) {
+			getRec := do("GET", "/api/scanners/runs/"+c.ID, "")
+			if getRec.Code != http.StatusOK {
+				t.Fatalf("get run: status = %d, body = %s", getRec.Code, getRec.Body.String())
+			}
+			var got struct {
+				Run ScannerRunDTO `json:"run"`
+			}
+			if err := json.Unmarshal(getRec.Body.Bytes(), &got); err != nil {
+				t.Fatal(err)
+			}
+			final = got.Run
+			if final.Status == db.ScannerCompleted || final.Status == db.ScannerFailed {
+				break
+			}
+			time.Sleep(20 * time.Millisecond)
+		}
+		if final.Status != db.ScannerCompleted && final.Status != db.ScannerFailed {
+			t.Fatalf("run %s (%s) did not reach a terminal state: %+v", c.ID, c.Tool, final)
+		}
+	}
 }
 
 func TestRunScannerBatchRequiresAtLeastOneTool(t *testing.T) {
