@@ -2786,5 +2786,20 @@
   "Fuzzes an OpenAPI/GraphQL schema": "Bir OpenAPI/GraphQL şemasını fuzzer ile test eder",
   "Recent runs": "Son çalıştırmalar",
   "Started": "Başlatıldı",
-  "No scans run yet.": "Henüz tarama çalıştırılmadı."
+  "No scans run yet.": "Henüz tarama çalıştırılmadı.",
+  "Passive — never touches a live target": "Pasif — canlı bir hedefe asla dokunmaz",
+  "Live, designed non-mutating": "Canlı, değiştirici olmayacak şekilde tasarlandı",
+  "Can change target state": "Hedefin durumunu değiştirebilir",
+  "Run multiple scanners": "Birden fazla tarayıcı çalıştır",
+  "Repositories (one scan per tool per repo)": "Depolar (her araç için depo başına bir tarama)",
+  "Add repo": "Depo ekle",
+  "Started {count} scans": "{count} tarama başlatıldı",
+  "Failed to start scans: {error}": "Taramalar başlatılamadı: {error}",
+  "Launch {count} scans": "{count} tarama başlat",
+  "Passive scans": "Pasif taramalar",
+  "Reads only — never touches a live target.": "Yalnızca okur — canlı bir hedefe asla dokunmaz.",
+  "Verifying scans": "Doğrulayıcı taramalar",
+  "Makes live, non-mutating requests.": "Canlı, değiştirmeyen istekler yapar.",
+  "Active scans": "Etkin taramalar",
+  "Can change target state — use only against targets you are authorized to test.": "Hedefin durumunu değiştirebilir — yalnızca test etmeye yetkili olduğunuz hedeflere karşı kullanın."
 }

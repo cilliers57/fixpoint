@@ -159,3 +159,46 @@ func TestRunScannerAcceptsAndEventuallyFails(t *testing.T) {
 	}
 	_ = s
 }
+
+func TestRunScannerBatchFansOutToolsAndRepos(t *testing.T) {
+	_, do := scannerTestServer(t)
+
+	body := `{
+		"tools": ["trivy", "checkov", "nuclei", "not-a-tool"],
+		"repos": [{"repo_url": "https://github.com/a/a.git"}, {"repo_url": "https://github.com/b/b.git"}]
+	}`
+	rec := do("POST", "/api/scanners/run-batch", body)
+	if rec.Code != http.StatusAccepted {
+		t.Fatalf("status = %d, body = %s", rec.Code, rec.Body.String())
+	}
+	var out struct {
+		Created []ScannerRunDTO     `json:"created"`
+		Errors  []scannerBatchError `json:"errors"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &out); err != nil {
+		t.Fatal(err)
+	}
+	// trivy x 2 repos + checkov x 2 repos = 4; nuclei needs a target_url we
+	// didn't send, so it's an error, not a created run; not-a-tool is also an error.
+	if len(out.Created) != 4 {
+		t.Fatalf("created = %d, want 4: %+v", len(out.Created), out.Created)
+	}
+	if len(out.Errors) != 2 {
+		t.Fatalf("errors = %d, want 2: %+v", len(out.Errors), out.Errors)
+	}
+	seen := map[string]int{}
+	for _, c := range out.Created {
+		seen[c.Tool]++
+	}
+	if seen["trivy"] != 2 || seen["checkov"] != 2 {
+		t.Fatalf("per-tool counts = %+v, want trivy=2 checkov=2", seen)
+	}
+}
+
+func TestRunScannerBatchRequiresAtLeastOneTool(t *testing.T) {
+	_, do := scannerTestServer(t)
+	rec := do("POST", "/api/scanners/run-batch", `{"tools":[]}`)
+	if rec.Code != http.StatusBadRequest {
+		t.Fatalf("status = %d, body = %s", rec.Code, rec.Body.String())
+	}
+}

@@ -8,6 +8,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strings"
 	"time"
 
 	"github.com/Autumn-27/artex/checkov"
@@ -28,30 +29,46 @@ const (
 	scannerRunTimeout         = 15 * time.Minute
 )
 
+// Intrusiveness tiers, least to most — see the analysis in chat: tier 0
+// never touches a live target (static analysis of a local clone, or an
+// already-built image); tier 1 makes live calls but is designed to be
+// non-mutating (TruffleHog's credential-validity check, Nuclei's default
+// template set); tier 2 can actively change target state (sqlmap confirms
+// an injection by sending it; Schemathesis fuzzes every HTTP method the
+// schema defines, including mutating ones).
+const (
+	IntrusivenessPassive   = 0
+	IntrusivenessVerifying = 1
+	IntrusivenessActive    = 2
+)
+
 // scannerTool describes one of the nine external scanners (tickets
 // 0001-0009) for the UI: what input it needs, and what binary (if any) it
 // shells out to, so GET /api/scanners can report availability without
 // attempting a run.
 type scannerTool struct {
-	Tool        string
-	Label       string
-	Binary      string // "" for a tool with nothing to look up (none today; kept for future HTTP-only providers)
-	NeedsRepo   bool   // repo_url (+ optional branch): cloned into a scratch workDir
-	NeedsTarget bool   // target_url: a live endpoint/URL, no clone
-	NeedsImage  bool   // image: an already-built container image reference
-	NeedsSchema bool   // schema_url: an OpenAPI/GraphQL schema path or URL
+	Tool          string
+	Label         string
+	Binary        string // "" for a tool with nothing to look up (none today; kept for future HTTP-only providers)
+	Intrusiveness int
+	NeedsRepo     bool // repo_url (+ optional branch): cloned into a scratch workDir
+	NeedsTarget   bool // target_url: a live endpoint/URL, no clone
+	NeedsImage    bool // image: an already-built container image reference
+	NeedsSchema   bool // schema_url: an OpenAPI/GraphQL schema path or URL
 }
 
+// Ordered least to most intrusive; GET /api/scanners and the UI both just
+// render this order, so there is one place that decides it.
 var scannerTools = []scannerTool{
-	{Tool: db.ScannerTrivy, Label: "Trivy", Binary: "trivy", NeedsRepo: true},
-	{Tool: db.ScannerGrype, Label: "Grype + Syft", Binary: "grype", NeedsRepo: true},
-	{Tool: db.ScannerTruffleHog, Label: "TruffleHog", Binary: "trufflehog", NeedsRepo: true},
-	{Tool: db.ScannerCheckov, Label: "Checkov", Binary: "checkov", NeedsRepo: true},
-	{Tool: db.ScannerDockle, Label: "Dockle", Binary: "dockle", NeedsImage: true},
-	{Tool: db.ScannerNuclei, Label: "Nuclei", Binary: "nuclei", NeedsTarget: true},
-	{Tool: db.ScannerSqlmap, Label: "sqlmap", Binary: "sqlmap", NeedsTarget: true},
-	{Tool: db.ScannerTestssl, Label: "testssl.sh", Binary: "testssl.sh", NeedsTarget: true},
-	{Tool: db.ScannerSchemathesis, Label: "Schemathesis", Binary: "schemathesis", NeedsSchema: true},
+	{Tool: db.ScannerDockle, Label: "Dockle", Binary: "dockle", Intrusiveness: IntrusivenessPassive, NeedsImage: true},
+	{Tool: db.ScannerTestssl, Label: "testssl.sh", Binary: "testssl.sh", Intrusiveness: IntrusivenessPassive, NeedsTarget: true},
+	{Tool: db.ScannerCheckov, Label: "Checkov", Binary: "checkov", Intrusiveness: IntrusivenessPassive, NeedsRepo: true},
+	{Tool: db.ScannerTrivy, Label: "Trivy", Binary: "trivy", Intrusiveness: IntrusivenessPassive, NeedsRepo: true},
+	{Tool: db.ScannerGrype, Label: "Grype + Syft", Binary: "grype", Intrusiveness: IntrusivenessPassive, NeedsRepo: true},
+	{Tool: db.ScannerTruffleHog, Label: "TruffleHog", Binary: "trufflehog", Intrusiveness: IntrusivenessVerifying, NeedsRepo: true},
+	{Tool: db.ScannerNuclei, Label: "Nuclei", Binary: "nuclei", Intrusiveness: IntrusivenessVerifying, NeedsTarget: true},
+	{Tool: db.ScannerSchemathesis, Label: "Schemathesis", Binary: "schemathesis", Intrusiveness: IntrusivenessActive, NeedsSchema: true},
+	{Tool: db.ScannerSqlmap, Label: "sqlmap", Binary: "sqlmap", Intrusiveness: IntrusivenessActive, NeedsTarget: true},
 }
 
 func scannerToolByName(tool string) (scannerTool, bool) {
@@ -64,25 +81,27 @@ func scannerToolByName(tool string) (scannerTool, bool) {
 }
 
 type scannerToolDTO struct {
-	Tool        string `json:"tool"`
-	Label       string `json:"label"`
-	Available   bool   `json:"available"`
-	NeedsRepo   bool   `json:"needs_repo"`
-	NeedsTarget bool   `json:"needs_target"`
-	NeedsImage  bool   `json:"needs_image"`
-	NeedsSchema bool   `json:"needs_schema"`
+	Tool          string `json:"tool"`
+	Label         string `json:"label"`
+	Available     bool   `json:"available"`
+	Intrusiveness int    `json:"intrusiveness"`
+	NeedsRepo     bool   `json:"needs_repo"`
+	NeedsTarget   bool   `json:"needs_target"`
+	NeedsImage    bool   `json:"needs_image"`
+	NeedsSchema   bool   `json:"needs_schema"`
 }
 
-// pgListScannerTools reports the nine scanners and whether each one's binary
-// is actually on this server's PATH — a scanner with available=false would
-// just fail immediately if run, so the UI can disable or flag it instead of
-// letting an operator discover that by trying.
+// pgListScannerTools reports the nine scanners, least to most intrusive,
+// and whether each one's binary is actually on this server's PATH — a
+// scanner with available=false would just fail immediately if run, so the
+// UI can disable or flag it instead of letting an operator discover that by
+// trying.
 func (s *Server) pgListScannerTools(w http.ResponseWriter, r *http.Request) {
 	out := make([]scannerToolDTO, len(scannerTools))
 	for i, t := range scannerTools {
 		_, err := exec.LookPath(t.Binary)
 		out[i] = scannerToolDTO{
-			Tool: t.Tool, Label: t.Label, Available: err == nil,
+			Tool: t.Tool, Label: t.Label, Available: err == nil, Intrusiveness: t.Intrusiveness,
 			NeedsRepo: t.NeedsRepo, NeedsTarget: t.NeedsTarget, NeedsImage: t.NeedsImage, NeedsSchema: t.NeedsSchema,
 		}
 	}
@@ -143,6 +162,122 @@ func (s *Server) pgRunScanner(w http.ResponseWriter, r *http.Request) {
 	// s.ctx, not r.Context(): this job outlives the HTTP response.
 	go s.RunScannerJob(s.ctx, run)
 	writeJSON(w, http.StatusAccepted, map[string]any{"run": scannerRunDTO(run)})
+}
+
+const maxScannerBatchRequestBytes = 16 << 10
+const maxScannerBatchJobs = 200 // tools x repos guardrail: refuse an obviously-mistaken batch rather than launch hundreds of clones
+
+type scannerRepoInput struct {
+	RepoURL string `json:"repo_url"`
+	Branch  string `json:"branch"`
+}
+
+type scannerRunBatchRequest struct {
+	Tools     []string           `json:"tools"`
+	Repos     []scannerRepoInput `json:"repos"`
+	TargetURL string             `json:"target_url"`
+	Image     string             `json:"image"`
+	SchemaURL string             `json:"schema_url"`
+}
+
+type scannerBatchError struct {
+	Tool    string `json:"tool"`
+	Message string `json:"message"`
+}
+
+// pgRunScannerBatch is the wizard's endpoint: launch several tools (and, for
+// repo-based tools, several repos) in one call. Each (tool, target) pair is
+// still just one independent scanner_runs row created via the same
+// CreateScannerRun + RunScannerJob path pgRunScanner uses for a single run —
+// this is a thin fan-out over that, not a new run concept, so a batch of 12
+// shows up as 12 ordinary rows in the existing run history, not a special
+// "batch" grouping. One tool's validation failure (e.g. a repo-based tool
+// selected with no repos given) is reported per-tool in errors rather than
+// failing the whole batch. POST /api/scanners/run-batch.
+func (s *Server) pgRunScannerBatch(w http.ResponseWriter, r *http.Request) {
+	pg := s.pg(w)
+	if pg == nil {
+		return
+	}
+	r.Body = http.MaxBytesReader(w, r.Body, maxScannerBatchRequestBytes)
+	var req scannerRunBatchRequest
+	if err := decode(w, r, &req); err != nil {
+		writeErr(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	if len(req.Tools) == 0 {
+		writeErr(w, http.StatusBadRequest, "select at least one scanner")
+		return
+	}
+
+	type job struct {
+		tool                                   string
+		repoURL, branch, target, image, schema string
+	}
+	var jobs []job
+	var errs []scannerBatchError
+	for _, tool := range req.Tools {
+		def, ok := scannerToolByName(tool)
+		if !ok {
+			errs = append(errs, scannerBatchError{Tool: tool, Message: "unknown scanner tool"})
+			continue
+		}
+		switch {
+		case def.NeedsRepo:
+			repos := 0
+			for _, repo := range req.Repos {
+				if strings.TrimSpace(repo.RepoURL) == "" {
+					continue
+				}
+				jobs = append(jobs, job{tool: tool, repoURL: repo.RepoURL, branch: repo.Branch})
+				repos++
+			}
+			if repos == 0 {
+				errs = append(errs, scannerBatchError{Tool: tool, Message: def.Label + " needs at least one repo"})
+			}
+		case def.NeedsTarget:
+			if strings.TrimSpace(req.TargetURL) == "" {
+				errs = append(errs, scannerBatchError{Tool: tool, Message: def.Label + " needs a target URL"})
+				continue
+			}
+			jobs = append(jobs, job{tool: tool, target: req.TargetURL})
+		case def.NeedsImage:
+			if strings.TrimSpace(req.Image) == "" {
+				errs = append(errs, scannerBatchError{Tool: tool, Message: def.Label + " needs an image"})
+				continue
+			}
+			jobs = append(jobs, job{tool: tool, image: req.Image})
+		case def.NeedsSchema:
+			if strings.TrimSpace(req.SchemaURL) == "" {
+				errs = append(errs, scannerBatchError{Tool: tool, Message: def.Label + " needs a schema path or URL"})
+				continue
+			}
+			jobs = append(jobs, job{tool: tool, schema: req.SchemaURL})
+		}
+	}
+	if len(jobs) > maxScannerBatchJobs {
+		writeErr(w, http.StatusBadRequest, fmt.Sprintf("%d scans requested, max %d per batch", len(jobs), maxScannerBatchJobs))
+		return
+	}
+
+	created := make([]ScannerRunDTO, 0, len(jobs))
+	for _, j := range jobs {
+		run, err := pg.CreateScannerRun(r.Context(), db.ScannerRunInput{
+			Tool: j.tool, RepoURL: j.repoURL, Branch: j.branch, TargetURL: j.target, Image: j.image, SchemaURL: j.schema,
+		})
+		if err != nil {
+			errs = append(errs, scannerBatchError{Tool: j.tool, Message: err.Error()})
+			continue
+		}
+		go s.RunScannerJob(s.ctx, run)
+		created = append(created, scannerRunDTO(run))
+	}
+
+	status := http.StatusAccepted
+	if len(created) == 0 {
+		status = http.StatusBadRequest
+	}
+	writeJSON(w, status, map[string]any{"created": created, "errors": errs})
 }
 
 func (s *Server) pgListScannerRuns(w http.ResponseWriter, r *http.Request) {

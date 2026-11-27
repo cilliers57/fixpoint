@@ -2786,5 +2786,20 @@
   "Fuzzes an OpenAPI/GraphQL schema": "对 OpenAPI/GraphQL schema 进行模糊测试",
   "Recent runs": "最近的运行",
   "Started": "开始时间",
-  "No scans run yet.": "尚未运行任何扫描。"
+  "No scans run yet.": "尚未运行任何扫描。",
+  "Passive — never touches a live target": "被动 — 从不接触实际运行中的目标",
+  "Live, designed non-mutating": "针对实时目标,但设计为不产生变更",
+  "Can change target state": "可能改变目标状态",
+  "Run multiple scanners": "运行多个扫描器",
+  "Repositories (one scan per tool per repo)": "仓库(每个工具对每个仓库各运行一次扫描)",
+  "Add repo": "添加仓库",
+  "Started {count} scans": "已启动 {count} 个扫描",
+  "Failed to start scans: {error}": "启动扫描失败:{error}",
+  "Launch {count} scans": "启动 {count} 个扫描",
+  "Passive scans": "被动扫描",
+  "Reads only — never touches a live target.": "仅读取 — 从不接触实际运行中的目标。",
+  "Verifying scans": "验证性扫描",
+  "Makes live, non-mutating requests.": "对实时目标发出不产生变更的请求。",
+  "Active scans": "主动扫描",
+  "Can change target state — use only against targets you are authorized to test.": "可能改变目标状态 — 仅可用于您已获授权测试的目标。"
 }

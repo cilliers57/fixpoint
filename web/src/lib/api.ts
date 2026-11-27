@@ -79,6 +79,8 @@ import type {
   PromptVersion,
   RemediationRun,
   RollbackEvent,
+  ScannerBatchError,
+  ScannerRepoInput,
   ScannerRun,
   ScannerTool,
   ScannerToolInfo,
@@ -834,6 +836,13 @@ export const api = {
       arr(r.runs),
     ),
   scannerRun: (id: string) => get<{ run: ScannerRun }>(`/scanners/runs/${encodeURIComponent(id)}`).then((r) => r.run),
+  runScannerBatch: (fields: {
+    tools: ScannerTool[];
+    repos?: ScannerRepoInput[];
+    target_url?: string;
+    image?: string;
+    schema_url?: string;
+  }) => post<{ created: ScannerRun[]; errors: ScannerBatchError[] }>("/scanners/run-batch", fields),
   intents: (task?: string) => get<TaskNode[]>(`/exploration/intents${tq(task)}`).then(arr),
   tokenStats: (task?: string) =>
     get<{ workers: TokenUsage[]; sessions: SessionTokenUsage[]; total: TokenTotal }>(

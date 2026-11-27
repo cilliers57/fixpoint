@@ -632,14 +632,29 @@ export type ScannerTool =
   | "testssl"
   | "schemathesis";
 
+// 0 = passive (never touches a live target), 1 = live but designed
+// non-mutating, 2 = can actively change target state. See server/scanners.go.
+export type ScannerIntrusiveness = 0 | 1 | 2;
+
 export interface ScannerToolInfo {
   tool: ScannerTool;
   label: string;
   available: boolean;
+  intrusiveness: ScannerIntrusiveness;
   needs_repo: boolean;
   needs_target: boolean;
   needs_image: boolean;
   needs_schema: boolean;
+}
+
+export interface ScannerRepoInput {
+  repo_url: string;
+  branch?: string;
+}
+
+export interface ScannerBatchError {
+  tool: string;
+  message: string;
 }
 
 export interface ScannerRun {
