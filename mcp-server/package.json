@@ -1,0 +1,15 @@
+{
+  "name": "fixpoint-tickets-mcp",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "MCP server exposing Fixpoint's Tickets API (list/get/update tickets, audit events, AI remediation runs) to any MCP client, such as Claude Desktop.",
+  "main": "src/index.js",
+  "engines": {
+    "node": ">=18"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "zod": "^4.6.7"
+  }
+}
