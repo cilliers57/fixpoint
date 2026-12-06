@@ -34,7 +34,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/Autumn-27/artex/db"
+	"github.com/cilliers57/fixpoint/db"
 )
 
 // Worker is the db.RecordExternalFindingInput.Worker value every finding

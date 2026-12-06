@@ -1,6 +1,6 @@
 import { APP_CONFIG } from "@/config/app-config";
 
-const TOKEN_KEY = "artex_token";
+const TOKEN_KEY = "fixpoint_token";
 const COOKIE_MAX_AGE = 7 * 24 * 60 * 60; // 7 days (seconds)
 
 export interface CurrentUser {

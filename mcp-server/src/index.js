@@ -23,7 +23,7 @@ server.registerTool(
     title: "List tickets",
     description:
       "List Fixpoint tickets, optionally filtered by status, severity, or assignee. Tickets come from both " +
-      "ARTEX's own AI-driven pentest findings and the external scanner integrations (Trivy, Grype, TruffleHog, " +
+      "FIXPOINT's own AI-driven pentest findings and the external scanner integrations (Trivy, Grype, TruffleHog, " +
       "Checkov, Dockle, Nuclei, sqlmap, testssl.sh, Schemathesis).",
     inputSchema: {
       status: z.enum(TICKET_STATUSES).optional().describe("Filter by status"),
@@ -114,7 +114,7 @@ server.registerTool(
     description:
       "Start an AI remediation run for a ticket: clones the given GitHub repository, has an agent write a fix, " +
       "commits, pushes a branch, and opens a real pull request against that repo. Only works for tickets linked " +
-      "to a code finding (ARTEX's own findings) — scanner-sourced tickets have no linked finding yet and will be " +
+      "to a code finding (FIXPOINT's own findings) — scanner-sourced tickets have no linked finding yet and will be " +
       "rejected. This has real, visible side effects on a real repository: a branch and an open PR. Use it only " +
       "when you actually intend that.",
     inputSchema: {

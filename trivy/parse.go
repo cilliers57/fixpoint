@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/Autumn-27/artex/db"
+	"github.com/cilliers57/fixpoint/db"
 )
 
 // The types below are the subset of trivy's own JSON report

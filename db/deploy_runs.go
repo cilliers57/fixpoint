@@ -30,7 +30,7 @@ var ErrDeploymentNotFound = errors.New("deployment not found")
 
 // Deployment is one merged-PR-to-environment rollout, watched for a bounded
 // window (MonitorUntil) before being declared healthy or rolled back. See
-// docs/saas-plan/EXTENSION_POINTS.md: there is no existing ARTEX precedent
+// docs/saas-plan/EXTENSION_POINTS.md: there is no existing FIXPOINT precedent
 // for any of this, so the schema/Go layer here is deliberately pluggable
 // (deploymon.MonitoringProvider / RollbackExecutor) rather than tied to one
 // vendor.

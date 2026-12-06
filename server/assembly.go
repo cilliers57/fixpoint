@@ -8,11 +8,11 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/Autumn-27/artex/agent"
-	"github.com/Autumn-27/artex/db"
-	"github.com/Autumn-27/artex/traffic"
 	"github.com/Autumn-27/norma/skill"
 	actool "github.com/Autumn-27/norma/tool"
+	"github.com/cilliers57/fixpoint/agent"
+	"github.com/cilliers57/fixpoint/db"
+	"github.com/cilliers57/fixpoint/traffic"
 )
 
 // mcpUntrustedNote is appended to every MCP tool description: a one-line

@@ -11,8 +11,8 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/Autumn-27/artex/agent"
-	"github.com/Autumn-27/artex/db"
+	"github.com/cilliers57/fixpoint/agent"
+	"github.com/cilliers57/fixpoint/db"
 )
 
 const (

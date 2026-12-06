@@ -10,9 +10,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/Autumn-27/artex/agent"
-	"github.com/Autumn-27/artex/db"
 	"github.com/Autumn-27/norma/llm"
+	"github.com/cilliers57/fixpoint/agent"
+	"github.com/cilliers57/fixpoint/db"
 )
 
 const (
@@ -228,7 +228,7 @@ func (s *Server) RunFixerJob(ctx context.Context, run *db.RemediationRun, ticket
 	}
 
 	prTitle := fmt.Sprintf("Fix: %s", ticket.Title)
-	prBody := fmt.Sprintf("Automated fix for ticket #%d.\n\n%s\n\n---\nOpened by the ARTEX remediation agent. Review before merging.",
+	prBody := fmt.Sprintf("Automated fix for ticket #%d.\n\n%s\n\n---\nOpened by the FIXPOINT remediation agent. Review before merging.",
 		ticket.ID, strings.TrimSpace(summary))
 	prCtx, prCancel := context.WithTimeout(ctx, fixerGitTimeout)
 	prOut, err := exec.CommandContext(prCtx, ghPath, "pr", "create",

@@ -1,6 +1,6 @@
 // Package deploymon watches a deployment for a bounded window after merge
 // and decides whether it's healthy or needs a rollback. There is no existing
-// ARTEX precedent for any of this (confirmed in
+// FIXPOINT precedent for any of this (confirmed in
 // docs/saas-plan/EXTENSION_POINTS.md), so both the monitoring backend and the
 // rollback mechanism are pluggable interfaces here, not tied to one vendor:
 // a real MonitoringProvider (Datadog, AWS CloudWatch, a generic webhook)
@@ -58,7 +58,7 @@ type MonitoringProvider interface {
 // healthy only if every sample is. A monitoring pass is a search for the
 // worst signal, not an average — one bad metric is enough to flag a
 // deployment. An empty sample set is healthy: nothing was observed to be
-// wrong, which is the same convention ARTEX's own findings use (absence of
+// wrong, which is the same convention FIXPOINT's own findings use (absence of
 // a finding is not itself evidence of vulnerability).
 func Decide(samples []HealthSample) string {
 	outcome := OutcomeHealthy

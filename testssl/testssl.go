@@ -24,7 +24,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/Autumn-27/artex/db"
+	"github.com/cilliers57/fixpoint/db"
 )
 
 // DefaultTimeout bounds one testssl.sh run when Input.Timeout is 0. A full

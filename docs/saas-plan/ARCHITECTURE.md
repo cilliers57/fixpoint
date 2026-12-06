@@ -1,12 +1,12 @@
-# ARTEX SaaS — Architecture & Delivery Plan (draft v1)
+# Fixpoint SaaS — Architecture & Delivery Plan (draft v1)
 
 Status: written 2026-11-26, before the fork existed. See §8 for what has actually shipped
 since — this file is the original plan, kept as-written rather than rewritten in place, so §8
 is the place to check for current status, not this line.
 
-## 0. What ARTEX already is
+## 0. What Fixpoint already is
 
-ARTEX (github.com/BaaRai/ARTEX, 21k★, AGPL-3.0, community continuation of Autumn-27/ARTEX)
+Fixpoint (github.com/BaaRai/Fixpoint, 21k★, AGPL-3.0, community continuation of Autumn-27/Fixpoint)
 is a self-hosted, LLM-driven autonomous pentest platform: Go backend + embedded Next.js UI +
 PostgreSQL. It already has, natively:
 
@@ -25,7 +25,7 @@ PostgreSQL. It already has, natively:
 - A documented, **not-yet-built** blueprint for exactly the PR-review/remediation piece we
   need: `docs/ai-pr-review-technology.md` (dated 2026-10-22). This reverse-engineers a
   competitor's AI-PR-review product and proposes a concrete `codereview/` package, DB schema,
-  API surface, and a 6-phase delivery plan, with an explicit reuse map back into ARTEX's
+  API surface, and a 6-phase delivery plan, with an explicit reuse map back into Fixpoint's
   existing findings/retest/llmpool/notify/guard code. We should follow this blueprint closely
   rather than re-design the remediation pipeline from scratch — it's well-matched to the
   existing codebase and already reviewed by the people who know it.
@@ -129,20 +129,20 @@ investigation currently running)
 - **Run history** — each full cycle, open-finding count over time, "0 vulnerabilities" runs
   highlighted
 
-## 7. Safety/governance (mirrors ARTEX's own stated philosophy in `RSI.md` / `guard/`:
+## 7. Safety/governance (mirrors Fixpoint's own stated philosophy in `RSI.md` / `guard/`:
 autonomy with brakes, owner-gated adoption, one-step rollback, full audit)
 
 - A target/repo must be explicitly added to an allow-list (reusing `guard/`'s target gate)
   before anything scans it — no implicit scope expansion.
 - Auto-merge is an explicit, off-by-default **policy** per repo, not a default behavior.
-- Repository code never executes outside ARTEX's existing sandbox/proxy boundary.
+- Repository code never executes outside Fixpoint's existing sandbox/proxy boundary.
 - Every ticket/fix/PR/deploy/rollback transition is written to an append-only audit table.
 - Auto-rollback is the "safe direction" (reverting to the last known-good state), so it can
   run automatically; the deploy it rolls back from was already gated by policy/approval.
 
 ## 8. Phased delivery — status as of 2026-11-26 (same day, extended session)
 
-0. **Fork + toolchain.** ✅ Done. Forked to a private repo (`cilliers57/artex-saas`), gh CLI
+0. **Fork + toolchain.** ✅ Done. Forked to a private repo (`cilliers57/fixpoint`), gh CLI
    authenticated, Go/Node/Postgres installed locally (none were present at session start).
 1. **Ticketing over existing data.** ✅ Done and live-verified. `tickets`/`ticket_events`
    (migration `0015`), `db/tickets.go`, a background sync poller (`server/ticket_sync.go`)
@@ -170,14 +170,14 @@ autonomy with brakes, owner-gated adoption, one-step rollback, full audit)
    (`server.GitRevertExecutor`: revert the commit, push, open a PR, auto-merge it — a revert is
    safe to auto-merge in a way a forward fix isn't, since it returns to a state that was already
    running). A poller (`server/deploymon.go`) ties them together and reopens the ticket behind
-   a rolled-back deploy. Live-tested against the real `cilliers57/artex-saas` repo: seeded a
+   a rolled-back deploy. Live-tested against the real `cilliers57/fixpoint` repo: seeded a
    plain (non-merge) commit simulating a squash-merged fix, ran the exact revert/push/PR/merge
    sequence this code performs, confirmed the PR merged and the bad change was gone. Caught and
    fixed two real bugs this way (wrong branch checked out before reverting; a failed revert
    attempt blocking the fallback attempt) that code review alone had not caught. Also has its
    own dashboard page (`/function/deploy-monitor`), live-verified with seeded data.
 6. **Orchestrator loop + "0 vulnerabilities" run semantics.** Not started. This is the
-   outermost "repeat until a scan finds nothing" loop — it needs ARTEX's own planner/worker
+   outermost "repeat until a scan finds nothing" loop — it needs Fixpoint's own planner/worker
    scanning engine to actually run (also LLM-driven), so it's blocked on the same key as
    phases 2–4's live testing, plus its own bookkeeping work on top.
 

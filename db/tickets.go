@@ -44,7 +44,7 @@ var ErrTicketInvalidStatus = errors.New("invalid ticket status")
 var ErrTicketInvalidSeverity = errors.New("invalid ticket severity")
 
 // Ticket is one auditable unit of remediation work, regardless of whether it
-// originated from ARTEX's own pentest findings, an external scanner's
+// originated from FIXPOINT's own pentest findings, an external scanner's
 // standalone results (source_type='external_scanner', db/external_findings.go),
 // or (in a later phase) the codereview/ package's code-level findings.
 // FindingID is nil for both of those other source types.

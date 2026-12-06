@@ -8,10 +8,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Autumn-27/artex/agent"
-	"github.com/Autumn-27/artex/db"
-	"github.com/Autumn-27/artex/llmrec"
 	"github.com/Autumn-27/norma/llm"
+	"github.com/cilliers57/fixpoint/agent"
+	"github.com/cilliers57/fixpoint/db"
+	"github.com/cilliers57/fixpoint/llmrec"
 )
 
 // Usage reported by one failed attempt, and by a successful one. A stream

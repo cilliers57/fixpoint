@@ -4,14 +4,14 @@
 **Priority:** P1
 **Category:** Secrets detection
 **Effort:** Low
-**License:** AGPL-3.0 (same license family as Fixpoint/ARTEX itself — no friction)
+**License:** AGPL-3.0 (same license family as Fixpoint/Fixpoint itself — no friction)
 **Upstream:** https://github.com/trufflesecurity/trufflehog
 
 ## Description
 
 Scans git history/filesystem for credentials, then — distinct from regex-only
 scanners — actively calls the real provider's API (AWS, GitHub, Stripe, etc.) to
-confirm a candidate secret is still live before reporting it. This matches ARTEX's
+confirm a candidate secret is still live before reporting it. This matches Fixpoint's
 own "verified finding with evidence" bar more closely than any other secrets tool
 researched: a hit here is not a guess.
 

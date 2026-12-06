@@ -1,7 +1,7 @@
 # Open-source tool integration — tickets
 
 Source: discovery research (6-category OSS survey, 2026-11-26) into tools that extend
-Fixpoint beyond ARTEX's own AI-driven pentest engine, requested after confirming the
+Fixpoint beyond Fixpoint's own AI-driven pentest engine, requested after confirming the
 deploy-monitor's `MonitoringProvider` interface (`deploymon/deploymon.go`) still only
 ships a `MockProvider` — no real Datadog/AWS backend exists yet
 (`server/deploymon.go:34`).
@@ -43,10 +43,10 @@ PR, and merges only once that independent run is green.
 |---|---|---|---|---|
 | [0001](0001-trivy-sca-iac-secrets.md) | Trivy | SCA / IaC / secrets / SBOM | Low | Broadest single-binary coverage, first finding source that doesn't need the (still-missing) LLM key |
 | [0002](0002-grype-syft-sbom.md) | Grype + Syft | SCA / SBOM | Low | Second, independently-sourced vulnerability DB alongside Trivy |
-| [0003](0003-trufflehog-secrets.md) | TruffleHog | Secrets detection | Low | Live-verifies credentials — matches ARTEX's own "verified finding" bar |
+| [0003](0003-trufflehog-secrets.md) | TruffleHog | Secrets detection | Low | Live-verifies credentials — matches Fixpoint's own "verified finding" bar |
 | [0004](0004-checkov-iac.md) | Checkov | IaC policy scanning | Medium | Deepest IaC rule set, complements Trivy's broader-but-shallower checks |
 | [0005](0005-dockle-container-lint.md) | Dockle | Container best-practice lint | Low | Narrow, cheap, checks things Trivy/Checkov don't target |
-| [0006](0006-nuclei-scanner.md) | Nuclei | DAST / known-CVE templates | Low | Complements ARTEX's from-scratch AI reasoning with fast template matches |
+| [0006](0006-nuclei-scanner.md) | Nuclei | DAST / known-CVE templates | Low | Complements Fixpoint's from-scratch AI reasoning with fast template matches |
 | [0007](0007-sqlmap-integration.md) | sqlmap | SQLi detection + exploitation | Low | Deep, specialized proof-of-exploit for one high-value bug class |
 | [0008](0008-testssl-integration.md) | testssl.sh | TLS/crypto audit | Low | A layer a web-app-focused AI engine is unlikely to specialize in |
 | [0009](0009-schemathesis-api-fuzzing.md) | Schemathesis | API schema fuzzing | Medium | Spec-driven edge cases hand-written tests and crawlers miss |

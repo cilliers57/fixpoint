@@ -9,7 +9,7 @@
 // `dockle --format json <image>`, parses the report, and records one
 // db.ExternalFinding per actionable result via db.RecordExternalFinding
 // (db/external_findings.go) -- NOT db.RecordFindingTx/db.RecordFindingInput
-// (db/finding_traffic.go), which is for ARTEX's own live pentest
+// (db/finding_traffic.go), which is for FIXPOINT's own live pentest
 // exploration graph and needs a real TaskID/ExplorationID this package
 // never has. server/ticket_sync.go already polls external_findings every
 // 10s and turns each row into a ticket on its own
@@ -34,7 +34,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/Autumn-27/artex/db"
+	"github.com/cilliers57/fixpoint/db"
 )
 
 // Worker and VulnClassContainerMisconfiguration are the exact

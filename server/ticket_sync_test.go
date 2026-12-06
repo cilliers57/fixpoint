@@ -4,11 +4,11 @@ import (
 	"context"
 	"testing"
 
-	"github.com/Autumn-27/artex/db"
+	"github.com/cilliers57/fixpoint/db"
 )
 
 // TestTicketSyncCoversBothFindingSources exercises TicketSync.step directly
-// (not the ticker loop) against both finding sources: ARTEX's own pentest
+// (not the ticker loop) against both finding sources: FIXPOINT's own pentest
 // findings and an external scanner's standalone result
 // (db/external_findings.go) — the batch this ticket (0000) exists to unblock.
 func TestTicketSyncCoversBothFindingSources(t *testing.T) {

@@ -12,7 +12,7 @@
 Fires tens of thousands of community-maintained YAML templates (known CVEs, exposed
 admin panels/secrets, common misconfigurations) at a live target over HTTP/TCP/DNS
 at high speed. A fast, cheap pass for known/catalogued issues, run alongside —
-not instead of — ARTEX's own from-scratch AI pentest reasoning.
+not instead of — Fixpoint's own from-scratch AI pentest reasoning.
 
 ## Why this tool
 
@@ -28,7 +28,7 @@ or HTTP hop. The most natively-Go integration of the scanners researched.
       "nuclei", VulnClass: "known_cve_or_misconfiguration"}` via
       `db.RecordFindingTx`.
 - [ ] Runs as a distinct, clearly-labeled finding source (`source_type` / `Worker`
-      field) so a Nuclei hit is never confused with ARTEX's own AI-reasoned finding
+      field) so a Nuclei hit is never confused with Fixpoint's own AI-reasoned finding
       in the ticket UI.
 - [ ] Hermetic test for the SDK-result → `Finding` mapping (mock/stub the SDK call,
       no live network scan in CI).

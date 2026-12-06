@@ -9,14 +9,14 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/Autumn-27/artex/deploymon"
+	"github.com/cilliers57/fixpoint/deploymon"
 )
 
 // GitRevertExecutor implements deploymon.RollbackExecutor the one way that
 // works regardless of the operator's actual deploy mechanism (Kubernetes,
 // ECS, bare metal, a PaaS, ...): revert the commit on the repo and merge
 // that revert. Whatever CD system watches the repo redeploys from the
-// reverted state on its own — ARTEX never needs to know what that system is.
+// reverted state on its own — FIXPOINT never needs to know what that system is.
 //
 // Unlike the remediation fix PR (server/fixer.go), which is deliberately
 // left open for human review, the revert PR is auto-merged when it applies

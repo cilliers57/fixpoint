@@ -13,7 +13,7 @@ would)
 
 Mature, widely-used tool that detects and exploits SQL-injection flaws across many
 DBMS backends, fingerprinting the database and optionally extracting data as proof
-of exploitability — the same "verified finding with evidence" spirit ARTEX's own
+of exploitability — the same "verified finding with evidence" spirit Fixpoint's own
 engine aims for, narrowly scoped to one high-value vulnerability class.
 
 ## Why this tool

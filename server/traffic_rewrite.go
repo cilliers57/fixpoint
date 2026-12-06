@@ -10,8 +10,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/Autumn-27/artex/db"
-	"github.com/Autumn-27/artex/traffic/rewrite"
+	"github.com/cilliers57/fixpoint/db"
+	"github.com/cilliers57/fixpoint/traffic/rewrite"
 )
 
 // --- capture-proxy rewrite rules ---
