@@ -2,7 +2,7 @@
 // shells out to a real CLI tool, parses that tool's own report format, and
 // records what it finds via db.RecordExternalFinding (db/external_findings.go)
 // -- the same shape server/ticket_sync.go already polls into tickets every
-// 10s. These are independent of ARTEX's own live pentest exploration graph
+// 10s. These are independent of FIXPOINT's own live pentest exploration graph
 // (db.RecordFindingTx, db/finding_traffic.go): there is no
 // TaskID/ExplorationID here, and none is needed.
 package schemathesis
@@ -18,7 +18,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/Autumn-27/artex/db"
+	"github.com/cilliers57/fixpoint/db"
 )
 
 // Sentinel errors, house style (db/tickets.go, db/external_findings.go):

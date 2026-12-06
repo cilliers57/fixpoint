@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/Autumn-27/artex/db"
+	"github.com/cilliers57/fixpoint/db"
 )
 
 // Worker and VulnClass are the fixed db.RecordExternalFindingInput fields

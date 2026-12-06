@@ -11,7 +11,7 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/Autumn-27/artex/db"
+	"github.com/cilliers57/fixpoint/db"
 )
 
 func triageCandidate() TriageCandidate {

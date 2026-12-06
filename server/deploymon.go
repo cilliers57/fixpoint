@@ -7,8 +7,8 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/Autumn-27/artex/db"
-	"github.com/Autumn-27/artex/deploymon"
+	"github.com/cilliers57/fixpoint/db"
+	"github.com/cilliers57/fixpoint/deploymon"
 )
 
 const deployMonitorTick = 15 * time.Second

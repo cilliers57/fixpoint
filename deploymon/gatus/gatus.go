@@ -51,7 +51,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/Autumn-27/artex/deploymon"
+	"github.com/cilliers57/fixpoint/deploymon"
 )
 
 const (

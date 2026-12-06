@@ -5,13 +5,13 @@ import (
 	"log"
 	"time"
 
-	"github.com/Autumn-27/artex/db"
+	"github.com/cilliers57/fixpoint/db"
 )
 
 // TicketSync is the first half of the scan -> ticket -> fix -> deploy ->
 // verify loop described in docs/saas-plan/ARCHITECTURE.md: it periodically
 // turns every finding that doesn't have one yet into a ticket, from two
-// sources: ARTEX's own pentest findings (db.RecordFindingTx,
+// sources: FIXPOINT's own pentest findings (db.RecordFindingTx,
 // db/finding_traffic.go) and standalone external-scanner results
 // (db.RecordExternalFinding, db/external_findings.go). It never touches
 // either finding-creation code path itself — it only reads findings and

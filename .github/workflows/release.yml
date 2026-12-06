@@ -53,22 +53,22 @@ jobs:
           path: server/webui/dist
       - name: Build and package with build.sh
         env:
-          ARTEX_TARGET_OS: ${{ matrix.goos }}
-          ARTEX_TARGET_ARCH: ${{ matrix.goarch }}
-          ARTEX_BUILD_VERSION: ${{ github.ref_name }}
-          ARTEX_SKIP_FRONTEND: "1"
-          ARTEX_SKIP_NPM_CI: "1"
+          FIXPOINT_TARGET_OS: ${{ matrix.goos }}
+          FIXPOINT_TARGET_ARCH: ${{ matrix.goarch }}
+          FIXPOINT_BUILD_VERSION: ${{ github.ref_name }}
+          FIXPOINT_SKIP_FRONTEND: "1"
+          FIXPOINT_SKIP_NPM_CI: "1"
           # UPX self-extracting ELF binaries crash on some Linux kernels, virtualization
           # setups, and security policies. Releases use Go linker trimming and zip
           # compression, prioritizing portability.
-          ARTEX_COMPRESS: "0"
-          ARTEX_PACKAGE: "1"
-          ARTEX_PACKAGE_DIR: dist
+          FIXPOINT_COMPRESS: "0"
+          FIXPOINT_PACKAGE: "1"
+          FIXPOINT_PACKAGE_DIR: dist
         run: |
-          ./build.sh --target "${ARTEX_TARGET_OS}/${ARTEX_TARGET_ARCH}"
+          ./build.sh --target "${FIXPOINT_TARGET_OS}/${FIXPOINT_TARGET_ARCH}"
       - name: Smoke test Linux amd64 binary
         if: matrix.goos == 'linux' && matrix.goarch == 'amd64'
-        run: dist/artex-linux-amd64/artex -h
+        run: dist/fixpoint-linux-amd64/fixpoint -h
       - uses: actions/upload-artifact@v4
         with:
           name: pkg-${{ matrix.goos }}-${{ matrix.goarch }}
@@ -78,7 +78,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: bin-linux-amd64
-          path: dist/artex-linux-amd64/artex
+          path: dist/fixpoint-linux-amd64/fixpoint
 
   # ③ Collect all zips → create the GitHub Release
   release:
@@ -117,8 +117,8 @@ jobs:
           mkdir -p "$SRC/web"
           cp go.mod go.sum "$SRC/"
           cp web/package-lock.json "$SRC/web/"
-          sbom="dist/artex-${TAG}.cdx.json"
-          "$SYFT" scan "dir:$SRC" --source-name artex --source-version "$TAG" -o "cyclonedx-json=$sbom"
+          sbom="dist/fixpoint-${TAG}.cdx.json"
+          "$SYFT" scan "dir:$SRC" --source-name fixpoint --source-version "$TAG" -o "cyclonedx-json=$sbom"
           grep -q '"pkg:golang/' "$sbom" || { echo "::error::SBOM has no pkg:golang entries"; exit 1; }
           grep -q '"pkg:npm/' "$sbom" || { echo "::error::SBOM has no pkg:npm entries"; exit 1; }
           echo "SBOM_PATH=$sbom" >> "$GITHUB_ENV"
@@ -196,7 +196,7 @@ jobs:
           push: ${{ github.event_name == 'push' }}
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
-          build-args: ARTEX_VERSION=${{ github.ref_name }}
+          build-args: FIXPOINT_VERSION=${{ github.ref_name }}
           provenance: true
           sbom: true
           cache-from: type=gha

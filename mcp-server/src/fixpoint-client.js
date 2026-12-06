@@ -1,5 +1,5 @@
 // Authenticates to Fixpoint's own login endpoint (server/auth.go — a single
-// hardcoded "ARTEX" account) and re-logs-in transparently on a 401, instead of
+// hardcoded "FIXPOINT" account) and re-logs-in transparently on a 401, instead of
 // tracking the JWT's 7-day expiry client-side: that way a password change
 // (which bumps every token's version server-side) is handled the same way an
 // ordinary expiry is, with no separate invalidation path to keep in sync.
@@ -10,7 +10,7 @@
 // corrupts every message after it. Diagnostics only ever go to stderr.
 
 const BASE_URL = (process.env.FIXPOINT_BASE_URL || "http://localhost:8787").replace(/\/+$/, "");
-const USERNAME = process.env.FIXPOINT_USERNAME || "ARTEX";
+const USERNAME = process.env.FIXPOINT_USERNAME || "FIXPOINT";
 const PASSWORD = process.env.FIXPOINT_PASSWORD;
 
 if (!PASSWORD) {

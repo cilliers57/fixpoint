@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Autumn-27/artex/db"
+	"github.com/cilliers57/fixpoint/db"
 )
 
 func scannerTestServer(t *testing.T) (*Server, func(method, path, body string) *httptest.ResponseRecorder) {

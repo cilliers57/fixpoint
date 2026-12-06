@@ -10,7 +10,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/Autumn-27/artex/notify"
+	"github.com/cilliers57/fixpoint/notify"
 )
 
 // This file is the channel configuration and event layer for IM delivery. Claiming

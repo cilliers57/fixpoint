@@ -22,7 +22,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/Autumn-27/artex/db"
+	"github.com/cilliers57/fixpoint/db"
 )
 
 // Worker and VulnClass are the db.RecordExternalFindingInput values this

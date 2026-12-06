@@ -1,10 +1,10 @@
-# ARTEX extension-point research (verified against BaaRai/ARTEX @ main, 2026-11-26)
+# Fixpoint extension-point research (verified against BaaRai/Fixpoint @ main, 2026-11-26)
 
 Source: distillation subagent reading the full 7-area architecture-investigation workflow
 output, with ~15 highest-stakes claims spot-checked directly against the cloned repo.
 
-**Repo module path gotcha**: `go.mod` module is `github.com/Autumn-27/artex` even though the
-GitHub org/repo is `BaaRai/ARTEX` (historical rename) — new Go files import `Autumn-27/artex`.
+**Repo module path gotcha**: `go.mod` module is `github.com/cilliers57/fixpoint` even though the
+GitHub org/repo is `BaaRai/Fixpoint` (historical rename) — new Go files import `Autumn-27/fixpoint`.
 
 ## 1. db
 
@@ -90,7 +90,7 @@ GitHub org/repo is `BaaRai/ARTEX` (historical rename) — new Go files import `A
 
 ## 4. cmd+config+startup
 
-- `cmd/artex/main.go: run()`: exec-shim/env-seal -> config resolve -> exec-privilege/isolation
+- `cmd/fixpoint/main.go: run()`: exec-shim/env-seal -> config resolve -> exec-privilege/isolation
   self-test -> **`server.NewManager` (DB connect + migrations run here)** -> **`server.New`
   (nearly every background worker starts here, inside `if m.pg != nil`)** -> HTTP listener
   starts LAST, after workers are already running -> blocks on ctx.Done -> graceful shutdown
@@ -141,7 +141,7 @@ GitHub org/repo is `BaaRai/ARTEX` (historical rename) — new Go files import `A
   including Root cause analysis + Remediation (`agent/promptcatalog.go`). BUT this is
   prompt-enforced only, not code-enforced: if that sub-agent is skipped/fails, `findings.report`
   stays empty with no flag distinguishing "not written" from "nothing to write," and it's
-  triggered only by ARTEX's own `report_finding` tool call — **not a standalone function**.
+  triggered only by Fixpoint's own `report_finding` tool call — **not a standalone function**.
   **Direct implication**: codereview findings need either the same trigger wired in, or an
   equivalent completeness check (verify a Remediation section exists, re-run if missing/stale) —
   recommended as part of the orchestrator's retest step.

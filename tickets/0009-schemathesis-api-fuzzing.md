@@ -16,7 +16,7 @@ vulnerability scanner" half of the original research brief.
 
 ## Why this tool
 
-Least likely of the scanners researched to overlap with ARTEX's own dual-graph
+Least likely of the scanners researched to overlap with Fixpoint's own dual-graph
 engine or with tickets 0001/0006 — a genuinely distinct bug class.
 
 ## Acceptance criteria

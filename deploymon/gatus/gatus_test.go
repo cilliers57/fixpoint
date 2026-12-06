@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Autumn-27/artex/deploymon"
+	"github.com/cilliers57/fixpoint/deploymon"
 )
 
 // fakeResult/fakeStatusResponse mirror the JSON shape Gatus's own
@@ -140,8 +140,8 @@ func TestEndpointKey(t *testing.T) {
 		},
 		{
 			name:   "https URL without .git suffix or trailing slash",
-			target: deploymon.Target{RepoURL: "https://github.com/Autumn-27/artex", Environment: "staging"},
-			want:   "github-com-autumn-27-artex_staging",
+			target: deploymon.Target{RepoURL: "https://github.com/acme/sample", Environment: "staging"},
+			want:   "github-com-acme-sample_staging",
 		},
 		{
 			name:   "https URL with trailing slash",
@@ -150,8 +150,8 @@ func TestEndpointKey(t *testing.T) {
 		},
 		{
 			name:   "scp-like git@ URL",
-			target: deploymon.Target{RepoURL: "git@github.com:Autumn-27/artex.git", Environment: "Production"},
-			want:   "github-com-autumn-27-artex_production",
+			target: deploymon.Target{RepoURL: "git@github.com:acme/sample.git", Environment: "Production"},
+			want:   "github-com-acme-sample_production",
 		},
 		{
 			name:   "host with explicit port",

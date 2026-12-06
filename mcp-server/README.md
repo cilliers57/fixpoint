@@ -29,7 +29,7 @@ whenever the session expires.
    npm install
    ```
 
-2. **Make sure the Fixpoint backend is running** (e.g. `go run ./cmd/artex -addr :8787 -proxy :8788`, or via `docker compose up -d`) and reachable at the URL you'll configure below.
+2. **Make sure the Fixpoint backend is running** (e.g. `go run ./cmd/fixpoint -addr :8787 -proxy :8788`, or via `docker compose up -d`) and reachable at the URL you'll configure below.
 
 3. **Add it to Claude Desktop's config.** On macOS that's
    `~/Library/Application Support/Claude/claude_desktop_config.json` (create it
@@ -44,7 +44,7 @@ whenever the session expires.
          "args": ["/absolute/path/to/mcp-server/src/index.js"],
          "env": {
            "FIXPOINT_BASE_URL": "http://localhost:8787",
-           "FIXPOINT_USERNAME": "ARTEX",
+           "FIXPOINT_USERNAME": "FIXPOINT",
            "FIXPOINT_PASSWORD": "your-fixpoint-admin-password"
          }
        }
@@ -53,7 +53,7 @@ whenever the session expires.
    ```
 
    `FIXPOINT_PASSWORD` is the same password you use to sign in to the Fixpoint
-   web UI. `FIXPOINT_USERNAME` defaults to `ARTEX` (the only account Fixpoint
+   web UI. `FIXPOINT_USERNAME` defaults to `Fixpoint` (the only account Fixpoint
    has today) and can be omitted.
 
 4. **Restart Claude Desktop.** A new chat (not tied to this repo) should now

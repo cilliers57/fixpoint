@@ -8,7 +8,7 @@ import "context"
 // deployment to look unhealthy (exercising the rollback path) while every
 // other commit reports Default (healthy if Default is empty) — the same
 // "most specific match wins, otherwise a safe default" shape used elsewhere
-// in ARTEX (e.g. repo config overriding org config in the codereview
+// in FIXPOINT (e.g. repo config overriding org config in the codereview
 // blueprint, docs/saas-plan/EXTENSION_POINTS.md §1).
 type MockProvider struct {
 	Outcomes map[string]string

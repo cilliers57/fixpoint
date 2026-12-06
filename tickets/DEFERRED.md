@@ -38,7 +38,7 @@ ticket.
 - **Greenbone Community Edition / OpenVAS** (AGPL-3.0 / GPL-2.0) — the heaviest
   infra of anything researched (needs a synced NVT feed), but the only pick that
   reaches network/OS/service-level CVEs rather than just the web-app layer. Real
-  coverage ARTEX's own engine doesn't have — reconsider if network-layer findings
+  coverage Fixpoint's own engine doesn't have — reconsider if network-layer findings
   become a priority.
 - **OWASP ZAP** (Apache-2.0) — needs a running Docker service with its API daemon
   exposed. More thorough spidering/active-scan than 0006's Nuclei for web-app DAST

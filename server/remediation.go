@@ -3,7 +3,7 @@ package server
 import (
 	"net/http"
 
-	"github.com/Autumn-27/artex/db"
+	"github.com/cilliers57/fixpoint/db"
 )
 
 const maxRemediationRequestBytes = 4 << 10
@@ -19,7 +19,7 @@ type remediateTicketRequest struct {
 // handler returns as soon as the run row is created, not when the job
 // finishes. POST /api/tickets/{id}/remediate {"repo_url": "...", "base_branch": "main"}
 //
-// repo_url is operator-supplied rather than auto-detected: ARTEX's pentest
+// repo_url is operator-supplied rather than auto-detected: FIXPOINT's pentest
 // findings describe a running application (HTTP-level evidence), not a
 // source location, so there is no company->repo mapping to look up yet (see
 // docs/saas-plan/ARCHITECTURE.md's open-decisions list). base_branch

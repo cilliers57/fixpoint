@@ -193,7 +193,7 @@ export default function ScannersPage() {
           <h1 className="font-semibold text-2xl tracking-tight">{t("Scanners")}</h1>
           <p className="text-muted-foreground text-sm">
             {t(
-              "Nine external security tools, each feeding the same ticket pipeline as ARTEX's own findings. A scanner marked unavailable has no binary on this server and will fail immediately if run.",
+              "Nine external security tools, each feeding the same ticket pipeline as FIXPOINT's own findings. A scanner marked unavailable has no binary on this server and will fail immediately if run.",
             )}
           </p>
         </div>

@@ -52,7 +52,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"github.com/Autumn-27/artex/db"
+	"github.com/cilliers57/fixpoint/db"
 )
 
 // Worker is RecordExternalFindingInput.Worker for every finding this
@@ -111,7 +111,7 @@ type Scanner struct {
 
 // buildArgs returns the full nuclei CLI argument list for target.
 //   - -target: the single URL/host to scan (ticket 0006 takes a plain
-//     string, deliberately not ARTEX's own asset-discovery model).
+//     string, deliberately not FIXPOINT's own asset-discovery model).
 //   - -jsonl: one JSON result object per stdout line.
 //   - -silent: suppresses the banner/progress output that would otherwise
 //     share stdout with -jsonl's JSON lines.

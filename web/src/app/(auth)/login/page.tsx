@@ -72,10 +72,10 @@ export default function LoginPage() {
     setError("");
     try {
       // The backend's single operator account always authenticates as
-      // "ARTEX" (its own hardcoded subject, server/auth.go) regardless of
+      // "FIXPOINT" (its own hardcoded subject, server/auth.go) regardless of
       // what's shown on screen — the UI deliberately displays APP_CONFIG.name
       // instead (see the readOnly username field below) rather than this.
-      const { token } = await api.login("ARTEX", password);
+      const { token } = await api.login("FIXPOINT", password);
       auth.setToken(token);
       window.location.replace("/function/tasks");
     } catch {
@@ -213,7 +213,7 @@ export default function LoginPage() {
               </h4>
               <p className="pl-7">
                 {t(
-                  "{name} is built on ARTEX, an open-source program released under the GNU Affero General Public License v3.0 (AGPL-3.0). You may freely use, copy, modify, and distribute ARTEX under that license; however, any derivative work (including online services provided to third parties over a network, such as {name} itself) must likewise be open-sourced under the AGPL-3.0 license with the complete corresponding source code made public to its users. The full AGPL-3.0 terms are governed by the accompanying LICENSE file.",
+                  "{name} includes open-source components released under the GNU Affero General Public License v3.0 (AGPL-3.0). You may freely use, copy, modify, and distribute this software under that license; any derivative work (including online services provided to third parties over a network, such as {name} itself) must likewise be open-sourced under the AGPL-3.0 license with the complete corresponding source code made public to its users. The full AGPL-3.0 terms are governed by the accompanying LICENSE file.",
                   { name: APP_CONFIG.name },
                 )}
               </p>

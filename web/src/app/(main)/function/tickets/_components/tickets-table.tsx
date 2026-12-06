@@ -77,7 +77,7 @@ interface TicketsTableProps {
 }
 
 // A ticket with no remediation run yet gets this instead of a run list: the
-// operator supplies the one thing ARTEX can't infer on its own (which repo
+// operator supplies the one thing FIXPOINT can't infer on its own (which repo
 // the finding's code lives in — see server/remediation.go's comment on why
 // that isn't auto-detected yet).
 function RemediateForm({ onSubmit }: { onSubmit: (repoUrl: string, baseBranch: string) => void }) {

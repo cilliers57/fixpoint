@@ -11,16 +11,16 @@ import (
 	"strings"
 	"time"
 
-	"github.com/Autumn-27/artex/checkov"
-	"github.com/Autumn-27/artex/db"
-	"github.com/Autumn-27/artex/dockle"
-	"github.com/Autumn-27/artex/grype"
-	"github.com/Autumn-27/artex/nuclei"
-	"github.com/Autumn-27/artex/schemathesis"
-	"github.com/Autumn-27/artex/sqlmap"
-	"github.com/Autumn-27/artex/testssl"
-	"github.com/Autumn-27/artex/trivy"
-	"github.com/Autumn-27/artex/trufflehog"
+	"github.com/cilliers57/fixpoint/checkov"
+	"github.com/cilliers57/fixpoint/db"
+	"github.com/cilliers57/fixpoint/dockle"
+	"github.com/cilliers57/fixpoint/grype"
+	"github.com/cilliers57/fixpoint/nuclei"
+	"github.com/cilliers57/fixpoint/schemathesis"
+	"github.com/cilliers57/fixpoint/sqlmap"
+	"github.com/cilliers57/fixpoint/testssl"
+	"github.com/cilliers57/fixpoint/trivy"
+	"github.com/cilliers57/fixpoint/trufflehog"
 )
 
 const (

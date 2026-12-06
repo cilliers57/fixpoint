@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Autumn-27/artex/db"
+	"github.com/cilliers57/fixpoint/db"
 )
 
 // TestRemediateTicketValidation exercises pgRemediateTicket's request
@@ -110,7 +110,7 @@ func TestRemediateTicketHappyPathFailsCleanlyAgainstAFakeRepo(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	body := `{"repo_url":"https://github.com/cilliers57/this-repo-does-not-exist-artex-test.git","base_branch":"main"}`
+	body := `{"repo_url":"https://github.com/cilliers57/this-repo-does-not-exist-fixpoint-test.git","base_branch":"main"}`
 	req := httptest.NewRequest(http.MethodPost, "/api/tickets/"+i64s(ticket.ID)+"/remediate", strings.NewReader(body))
 	req.Header.Set("Authorization", "Bearer "+token)
 	req.Header.Set("Content-Type", "application/json")
