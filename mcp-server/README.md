@@ -53,7 +53,7 @@ whenever the session expires.
    ```
 
    `FIXPOINT_PASSWORD` is the same password you use to sign in to the Fixpoint
-   web UI. `FIXPOINT_USERNAME` defaults to `Fixpoint` (the only account Fixpoint
+   web UI. `FIXPOINT_USERNAME` defaults to `FIXPOINT` (the only account Fixpoint
    has today) and can be omitted.
 
 4. **Restart Claude Desktop.** A new chat (not tied to this repo) should now
